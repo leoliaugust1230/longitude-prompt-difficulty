@@ -55,16 +55,16 @@
           0.6
         ],
         "macro_f1": [
-          0.26916666666666667,
-          0.717948717948718
+          0.2693965517241379,
+          0.718055555555555
         ],
         "kappa": [
-          -0.247105106888361,
-          0.19142900617337594
+          -0.24710510688836096,
+          0.18700457317073166
         ],
         "kappa_linear": [
-          -0.15384615384615397,
-          0.1887905604719763
+          -0.15384615384615374,
+          0.18954993468709164
         ],
         "within_one_bucket": [
           0.8,
@@ -83,7 +83,7 @@
           0.8333333333333334
         ],
         "Challenging_recall": [
-          0.3076923076923077,
+          0.3123798076923077,
           0.8
         ],
         "Aspirational_precision": [
@@ -104,9 +104,9 @@
           2
         ],
         [
-          1,
-          8,
-          7
+          0,
+          6,
+          10
         ],
         [
           0,
@@ -116,75 +116,75 @@
       ],
       "summary": {
         "n": 25,
-        "accuracy": 0.36,
-        "macro_f1": 0.35,
-        "kappa": -0.06951871657753994,
-        "kappa_linear": -0.008968609865470878,
+        "accuracy": 0.28,
+        "macro_f1": 0.28095238095238095,
+        "kappa": -0.10565110565110558,
+        "kappa_linear": -0.00401606425702794,
         "within_one_bucket": 0.92
       },
       "per_class": {
         "Standard": {
-          "precision": 0.0,
+          "precision": NaN,
           "recall": 0.0,
           "f1": NaN,
           "support": 7,
-          "predicted": 1
+          "predicted": 0
         },
         "Challenging": {
-          "precision": 0.5714285714285714,
-          "recall": 0.5,
-          "f1": 0.5333333333333333,
+          "precision": 0.5,
+          "recall": 0.375,
+          "f1": 0.42857142857142855,
           "support": 16,
-          "predicted": 14
+          "predicted": 12
         },
         "Aspirational": {
-          "precision": 0.1,
+          "precision": 0.07692307692307693,
           "recall": 0.5,
-          "f1": 0.16666666666666669,
+          "f1": 0.13333333333333336,
           "support": 2,
-          "predicted": 10
+          "predicted": 13
         }
       },
       "ci95": {
         "accuracy": [
-          0.16,
-          0.56
+          0.12,
+          0.48
         ],
         "macro_f1": [
-          0.2371590909090909,
-          0.6666666666666667
+          0.15999999999999998,
+          0.5806451612903226
         ],
         "kappa": [
-          -0.2640893898449723,
-          0.1549673809729541
+          -0.2803234501347709,
+          0.08536585365853655
         ],
         "kappa_linear": [
-          -0.15388170055452877,
-          0.16830287987989276
+          -0.14585722477064234,
+          0.12935323383084563
         ],
         "within_one_bucket": [
           0.8,
           1.0
         ],
         "Standard_precision": [
-          0.0,
-          0.0
+          NaN,
+          NaN
         ],
         "Standard_recall": [
           0.0,
           0.0
         ],
         "Challenging_precision": [
-          0.2857142857142857,
-          0.8181818181818182
+          0.2,
+          0.7777777777777778
         ],
         "Challenging_recall": [
-          0.26666666666666666,
-          0.7333333333333333
+          0.14285714285714285,
+          0.625
         ],
         "Aspirational_precision": [
           0.0,
-          0.3333333333333333
+          0.25
         ],
         "Aspirational_recall": [
           0.0,
@@ -195,14 +195,14 @@
     "llm_calibrated_bucket": {
       "confusion": [
         [
-          1,
-          4,
+          0,
+          5,
           2
         ],
         [
-          7,
-          4,
-          5
+          0,
+          6,
+          10
         ],
         [
           0,
@@ -212,75 +212,75 @@
       ],
       "summary": {
         "n": 25,
-        "accuracy": 0.24,
-        "macro_f1": 0.21777777777777776,
-        "kappa": -0.1613691931540342,
-        "kappa_linear": -0.09147609147609126,
+        "accuracy": 0.28,
+        "macro_f1": 0.28095238095238095,
+        "kappa": -0.10565110565110558,
+        "kappa_linear": -0.00401606425702794,
         "within_one_bucket": 0.92
       },
       "per_class": {
         "Standard": {
-          "precision": 0.125,
-          "recall": 0.14285714285714285,
-          "f1": 0.13333333333333333,
+          "precision": NaN,
+          "recall": 0.0,
+          "f1": NaN,
           "support": 7,
-          "predicted": 8
+          "predicted": 0
         },
         "Challenging": {
-          "precision": 0.4444444444444444,
-          "recall": 0.25,
-          "f1": 0.32,
+          "precision": 0.5,
+          "recall": 0.375,
+          "f1": 0.42857142857142855,
           "support": 16,
-          "predicted": 9
+          "predicted": 12
         },
         "Aspirational": {
-          "precision": 0.125,
+          "precision": 0.07692307692307693,
           "recall": 0.5,
-          "f1": 0.2,
+          "f1": 0.13333333333333336,
           "support": 2,
-          "predicted": 8
+          "predicted": 13
         }
       },
       "ci95": {
         "accuracy": [
-          0.08,
-          0.4
+          0.12,
+          0.48
         ],
         "macro_f1": [
-          0.13548678601875536,
-          0.4620512820512816
+          0.15999999999999998,
+          0.5806451612903226
         ],
         "kappa": [
-          -0.4012269730901211,
-          0.08760510727042801
+          -0.2803234501347709,
+          0.08536585365853655
         ],
         "kappa_linear": [
-          -0.32159223251810226,
-          0.1489749018797767
+          -0.14585722477064234,
+          0.12935323383084563
         ],
         "within_one_bucket": [
           0.8,
           1.0
         ],
         "Standard_precision": [
-          0.0,
-          0.4
+          NaN,
+          NaN
         ],
         "Standard_recall": [
           0.0,
-          0.5
+          0.0
         ],
         "Challenging_precision": [
-          0.1111111111111111,
-          0.7506944444444407
+          0.2,
+          0.7777777777777778
         ],
         "Challenging_recall": [
-          0.0625,
-          0.4666666666666667
+          0.14285714285714285,
+          0.625
         ],
         "Aspirational_precision": [
           0.0,
-          0.4004166666666644
+          0.25
         ],
         "Aspirational_recall": [
           0.0,
@@ -407,12 +407,12 @@
       "pred": "llm_complexity",
       "axis": "complexity",
       "n": 25,
-      "accuracy": 0.4,
-      "kappa": 0.10071942446043171,
+      "accuracy": 0.32,
+      "kappa": 0.03189066059225517,
       "confusion": [
         [
-          3,
-          15
+          1,
+          17
         ],
         [
           0,
@@ -424,16 +424,16 @@
       "pred": "llm_calibrated_clarity",
       "axis": "clarity",
       "n": 25,
-      "accuracy": 0.48,
-      "kappa": -0.03174603174603177,
+      "accuracy": 0.64,
+      "kappa": 0.2765273311897107,
       "confusion": [
         [
           7,
           5
         ],
         [
-          8,
-          5
+          4,
+          9
         ]
       ]
     },
@@ -441,16 +441,16 @@
       "pred": "llm_calibrated_complexity",
       "axis": "complexity",
       "n": 25,
-      "accuracy": 0.6,
-      "kappa": 0.26470588235294107,
+      "accuracy": 0.32,
+      "kappa": 0.03189066059225517,
       "confusion": [
         [
-          9,
-          9
+          1,
+          17
         ],
         [
-          1,
-          6
+          0,
+          7
         ]
       ]
     },
@@ -490,19 +490,19 @@
     }
   ],
   "correlations": {
-    "llm_score": -0.15901551285484503,
-    "llm_complexity_total": -0.2993841141877612,
-    "llm_clarity_problem_total": 0.15557002850409546,
-    "llm_n_requirements": 0.047832193829014547,
-    "output_tokens": 0.04453654352733939,
-    "latency_s": 0.11086557783706971,
-    "h_score": -0.5969849090357805,
+    "llm_score": -0.07315028887314706,
+    "llm_complexity_total": -0.2743767331098931,
+    "llm_clarity_problem_total": 0.33436890727517415,
+    "llm_n_requirements": -0.0739802558876712,
+    "output_tokens": -0.08914171039848982,
+    "latency_s": -0.012722279423926033,
+    "h_score": -0.566201532838303,
     "n_words": -0.35702164623884947,
-    "llm_agreement": -0.17823854247893936
+    "llm_agreement": -0.12077294685990339
   },
   "thresholds": {
-    "complex_total": 10,
-    "complex_single": 4,
+    "complex_total": 7,
+    "complex_single": 3,
     "unclear_total": 4,
     "unclear_single": 2
   }

@@ -38,10 +38,11 @@ Each metric is scored 0-3 with written anchors (`src/pdc/rubric.py`).
 | Missing information | content requested but not supplied ("include the details") |
 | Language quality | typos or grammar that obscure meaning |
 | Organisation | is it clear which instruction applies to which element? |
+| Under-specification | how much of the image the model must decide on its own (subject look, setting, layout, style)? Added after the pilot, see §5 |
 
 **Axis rules** (starting thresholds, recalibrated on the labelled set):
 - **Complex** if the complexity metrics sum to ≥ 7 (of 18), or any one is 3.
-- **Unclear** if the clarity metrics sum to ≥ 4 (of 15), or any one is ≥ 2.
+- **Unclear** if the clarity metrics sum to ≥ 4 (of 18), or any one is ≥ 2.
 
 ## 3. Ground truth and calibration
 
@@ -105,6 +106,26 @@ Per axis on gold: clarity 0.44 (LLM) / 0.48 (frozen), complexity 0.40 (LLM) / 0.
 - The model never predicts Standard and over-predicts Aspirational, while its three votes agree 93% of the time: the error is systematic, not noise.
 
 **Next step.** Redefine clarity to include under-specification (what the image model must decide on its own), re-run calibration, and only then classify the full set. With 25 gold prompts and 2 Aspirational examples, all figures remain a pilot.
+
+### Iteration 2: under-specification added to clarity (2026-11-29)
+
+The diagnosis above was already visible on the calibration set alone (6 of its 9 "unclear" prompts were scored clear), so a sixth clarity metric, **under-specification**, was added (how much of the image the model must decide on its own), with one note and updated worked examples in the classifier prompt. Calibration and the gold evaluation were then re-run with the same procedure. The gold set has now been looked at twice, so the second gold result is no longer strictly blind; it is reported as an iteration, not as a final score.
+
+Matches with the hand labels (calibration out of 13, gold out of 25):
+
+| | S/C/A | grid | clarity | complexity |
+|---|---|---|---|---|
+| v1, frozen rule, calibration | 5/13 | 4/13 | 6/13 | 9/13 |
+| v2, frozen rule, calibration | 7/13 | 5/13 | 8/13 | 7/13 |
+| v1, frozen rule, gold | 6/25 | 5/25 | 12/25 | 15/25 |
+| v2, frozen rule, gold | 7/25 | 4/25 | **16/25** | 8/25 |
+| v2, LLM's own call, gold | 10/25 | 3/25 | 11/25 | 8/25 |
+
+- **Clarity improved where it is computed from the metric scores**: rule-based clarity on gold went from 0.48 to 0.64 (kappa from -0.03 to 0.28). The model's own clear/unclear call did not change (identical on all 25 gold prompts), so the metric scores, not the model's overall judgement, carry the fix.
+- **Complexity is now the bottleneck.** With the v2 scores the leave-one-out gate kept the starting cut-off (total ≥ 7), and at that cut-off 24 of 25 gold prompts are called complex. The annotator's complex prompts do have higher complexity totals (median 11 against 9), so the axis is ordered correctly but the cut-off is too low. In v1 the gate adopted a total of 10 and complexity on gold reached 15/25; in v2 the fitted 9 did not pass the gate on 13 prompts.
+- Bucket accuracy on gold therefore stays near chance (frozen rule 0.28, LLM's own bucket 0.40). The axes now fail separately rather than together, which is a more useful position: each has a specific fix.
+
+**Next step.** A larger calibration set (more clear-simple and clear-complex examples) so the complexity cut-off can pass the leave-one-out gate on calibration data alone, then one final gold evaluation.
 
 ## 6. The ideal case (not run here)
 

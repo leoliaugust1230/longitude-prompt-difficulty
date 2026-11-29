@@ -5,9 +5,9 @@ The cells are unbalanced, so each axis is fitted separately on balanced accuracy
 
 | axis | n | classes | default bal. acc | fitted (in-sample) | fitted (LOO) | fitted cut-offs | decision |
 |---|---|---|---|---|---|---|---|
-| clarity | 13 | {'clear': 4, 'unclear': 9} | 0.54 | 0.64 | 0.46 | {'unclear_total': 2, 'unclear_single': 2} | kept starting values (fitted cut-offs did not beat them on held-out prompts) |
-| complexity | 13 | {'complex': 7, 'simple': 6} | 0.50 | 0.69 | 0.61 | {'complex_total': 10, 'complex_single': 4} | adopted fitted cut-offs (beat the starting values on held-out prompts) |
+| clarity | 13 | {'clear': 4, 'unclear': 9} | 0.58 | 0.69 | 0.57 | {'unclear_total': 3, 'unclear_single': 2} | kept starting values (fitted cut-offs did not beat them on held-out prompts) |
+| complexity | 13 | {'complex': 7, 'simple': 6} | 0.50 | 0.61 | 0.44 | {'complex_total': 9, 'complex_single': 4} | kept starting values (fitted cut-offs did not beat them on held-out prompts) |
 
-Frozen cut-offs: `{'complex_total': 10, 'complex_single': 4, 'unclear_total': 4, 'unclear_single': 2}` (starting values `{'complex_total': 7, 'complex_single': 3, 'unclear_total': 4, 'unclear_single': 2}`).
+Frozen cut-offs: `{'complex_total': 7, 'complex_single': 3, 'unclear_total': 4, 'unclear_single': 2}` (starting values `{'complex_total': 7, 'complex_single': 3, 'unclear_total': 4, 'unclear_single': 2}`).
 
-Bucket accuracy on the calibration set: starting values 0.46, frozen 0.38 (in-sample, optimistic by construction).
+Bucket accuracy on the calibration set: starting values 0.54, frozen 0.54 (in-sample, optimistic by construction).

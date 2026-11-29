@@ -21,41 +21,41 @@ Confusion matrix (rows = manual label, columns = prediction):
 
 ## `llm_rule_bucket`  (n = 25)
 
-Accuracy **0.36** (95% CI 0.16-0.56), macro-F1 0.35, Cohen's kappa -0.07, linear-weighted kappa -0.01, within one bucket 0.92.
+Accuracy **0.28** (95% CI 0.12-0.48), macro-F1 0.28, Cohen's kappa -0.11, linear-weighted kappa -0.00, within one bucket 0.92.
 
 Confusion matrix (rows = manual label, columns = prediction):
 
 | manual \ predicted | Standard | Challenging | Aspirational | total |
 |---|---|---|---|---|
 | **Standard** | 0 | 5 | 2 | 7 |
-| **Challenging** | 1 | 8 | 7 | 16 |
+| **Challenging** | 0 | 6 | 10 | 16 |
 | **Aspirational** | 0 | 1 | 1 | 2 |
-| total | 1 | 14 | 10 | 25 |
+| total | 0 | 12 | 13 | 25 |
 
 | bucket | precision | recall | F1 | support |
 |---|---|---|---|---|
-| Standard | 0.00 (0.00-0.00) | 0.00 (0.00-0.00) | n/a | 7 |
-| Challenging | 0.57 (0.29-0.82) | 0.50 (0.27-0.73) | 0.53 | 16 |
-| Aspirational | 0.10 (0.00-0.33) | 0.50 (0.00-1.00) | 0.17 | 2 |
+| Standard | n/a (n/a-n/a) | 0.00 (0.00-0.00) | n/a | 7 |
+| Challenging | 0.50 (0.20-0.78) | 0.38 (0.14-0.62) | 0.43 | 16 |
+| Aspirational | 0.08 (0.00-0.25) | 0.50 (0.00-1.00) | 0.13 | 2 |
 
 ## `llm_calibrated_bucket`  (n = 25)
 
-Accuracy **0.24** (95% CI 0.08-0.40), macro-F1 0.22, Cohen's kappa -0.16, linear-weighted kappa -0.09, within one bucket 0.92.
+Accuracy **0.28** (95% CI 0.12-0.48), macro-F1 0.28, Cohen's kappa -0.11, linear-weighted kappa -0.00, within one bucket 0.92.
 
 Confusion matrix (rows = manual label, columns = prediction):
 
 | manual \ predicted | Standard | Challenging | Aspirational | total |
 |---|---|---|---|---|
-| **Standard** | 1 | 4 | 2 | 7 |
-| **Challenging** | 7 | 4 | 5 | 16 |
+| **Standard** | 0 | 5 | 2 | 7 |
+| **Challenging** | 0 | 6 | 10 | 16 |
 | **Aspirational** | 0 | 1 | 1 | 2 |
-| total | 8 | 9 | 8 | 25 |
+| total | 0 | 12 | 13 | 25 |
 
 | bucket | precision | recall | F1 | support |
 |---|---|---|---|---|
-| Standard | 0.12 (0.00-0.40) | 0.14 (0.00-0.50) | 0.13 | 7 |
-| Challenging | 0.44 (0.11-0.75) | 0.25 (0.06-0.47) | 0.32 | 16 |
-| Aspirational | 0.12 (0.00-0.40) | 0.50 (0.00-1.00) | 0.20 | 2 |
+| Standard | n/a (n/a-n/a) | 0.00 (0.00-0.00) | n/a | 7 |
+| Challenging | 0.50 (0.20-0.78) | 0.38 (0.14-0.62) | 0.43 | 16 |
+| Aspirational | 0.08 (0.00-0.25) | 0.50 (0.00-1.00) | 0.13 | 2 |
 
 ## `h_bucket`  (n = 25)
 
@@ -80,23 +80,23 @@ Confusion matrix (rows = manual label, columns = prediction):
 
 | signal | rho |
 |---|---|
-| llm_score | -0.16 |
-| llm_complexity_total | -0.30 |
-| llm_clarity_problem_total | 0.16 |
-| llm_n_requirements | 0.05 |
-| output_tokens | 0.04 |
-| latency_s | 0.11 |
-| h_score | -0.60 |
+| llm_score | -0.07 |
+| llm_complexity_total | -0.27 |
+| llm_clarity_problem_total | 0.33 |
+| llm_n_requirements | -0.07 |
+| output_tokens | -0.09 |
+| latency_s | -0.01 |
+| h_score | -0.57 |
 | n_words | -0.36 |
-| llm_agreement | -0.18 |
+| llm_agreement | -0.12 |
 
 ## Per-axis agreement (where the grid class was recorded)
 
 | prediction | axis | n | accuracy | kappa |
 |---|---|---|---|---|
 | llm_clarity | clarity | 25 | 0.44 | -0.11 |
-| llm_complexity | complexity | 25 | 0.40 | 0.10 |
-| llm_calibrated_clarity | clarity | 25 | 0.48 | -0.03 |
-| llm_calibrated_complexity | complexity | 25 | 0.60 | 0.26 |
+| llm_complexity | complexity | 25 | 0.32 | 0.03 |
+| llm_calibrated_clarity | clarity | 25 | 0.64 | 0.28 |
+| llm_calibrated_complexity | complexity | 25 | 0.32 | 0.03 |
 | h_clarity | clarity | 25 | 0.48 | -0.01 |
 | h_complexity | complexity | 25 | 0.56 | 0.16 |
