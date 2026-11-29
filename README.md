@@ -6,7 +6,7 @@ Longitude Labs take-home exercise. Sorts 1,025 text-to-image prompts into **Stan
 
 ## Approach in one paragraph
 
-A prompt is fulfilled only if every explicit requirement holds, so difficulty is driven by how many checkable constraints a prompt has and how hard each kind is for current models. A nine-dimension rubric (text rendering, counting, spatial layout, attribute binding, structured content, specific knowledge, physics/viewpoint, negation, clarity) is the single codebook used by the human annotator, the LLM classifier and an LLM-free heuristic baseline. Accuracy is reported with confusion matrices, per-bucket precision/recall, kappa and bootstrap confidence intervals. See [docs/methodology.md](docs/methodology.md).
+Difficulty is estimated from the prompt text alone along two axes: **complexity** (how much the prompt asks for: requirement count, text to render, entities, quantities, layout, specialised content) and **clarity** (ambiguity, internal consistency, missing information, language quality, organisation). Each metric is scored 0-3; clear + simple is Standard, clear + complex or unclear + simple is Challenging, and unclear + complex is Aspirational. The same metrics are used by the human annotator, the LLM classifier and a keyword baseline. Accuracy is reported with a confusion matrix, per-bucket precision/recall and kappa. See [docs/methodology.md](docs/methodology.md).
 
 ## Reference: the ideal case
 
@@ -48,7 +48,7 @@ Without Docker: `pip install -e .[dev]`, then `pdc <command>` (or `python -m pdc
 config.yaml              model, effort, paths
 prompts/                 classifier, rewriter and naturalness-judge prompts (versioned)
 src/pdc/
-  rubric.py              dimensions, anchors, decision rule (single source of truth)
+  rubric.py              clarity and complexity metrics, anchors, 2x2 class rule
   features.py            LLM-free features and heuristic baseline
   classify.py            LLM classifier, self-consistency voting
   evaluate.py            confusion matrix, P/R/F1, kappa, bootstrap CIs, signal correlations

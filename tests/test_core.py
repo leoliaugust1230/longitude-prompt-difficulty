@@ -7,7 +7,7 @@ from pdc.cli import contamination_check
 from pdc.evaluate import confusion, kappa, per_class, summary
 from pdc.features import extract, featurize, heuristic_scores
 from pdc.io import normalize_label, prompt_id
-from pdc.rubric import DIM_KEYS, composite_score, rubric_bucket
+from pdc.rubric import DIM_KEYS, composite_score, prompt_class, rubric_bucket
 
 
 def zeros(**kw):
@@ -15,14 +15,15 @@ def zeros(**kw):
 
 
 def test_rubric_rule():
-    assert rubric_bucket(zeros()) == "Standard"
-    assert rubric_bucket(zeros(text=1, count=1, spatial=1)) == "Standard"
-    assert rubric_bucket(zeros(text=1, count=1, spatial=1, binding=1)) == "Challenging"
-    assert rubric_bucket(zeros(spatial=2)) == "Challenging"
-    assert rubric_bucket(zeros(text=3)) == "Aspirational"
-    assert rubric_bucket(zeros(physics=3)) == "Challenging"
-    assert rubric_bucket(zeros(physics=3, knowledge=3)) == "Aspirational"
-    assert rubric_bucket(zeros(spatial=2, binding=2, physics=2)) == "Aspirational"
+    # 2x2 mapping: clarity x complexity
+    assert prompt_class(zeros()) == ("clear", "simple") and rubric_bucket(zeros()) == "Standard"
+    assert rubric_bucket(zeros(constraints=2, text=2, layout=2, entities=1)) == "Challenging"  # total 7 -> complex
+    assert rubric_bucket(zeros(constraints=2, text=2, layout=2)) == "Standard"  # total 6, no 3 -> simple
+    assert rubric_bucket(zeros(text=3)) == "Challenging"  # single maxed complexity metric -> complex
+    assert rubric_bucket(zeros(ambiguity=2)) == "Challenging"  # one serious clarity problem -> unclear
+    assert rubric_bucket(zeros(ambiguity=1, language=1, structure=1)) == "Standard"  # total 3 -> still clear
+    assert rubric_bucket(zeros(ambiguity=1, language=1, structure=1, completeness=1)) == "Challenging"
+    assert rubric_bucket(zeros(text=3, consistency=2)) == "Aspirational"
 
 
 def test_composite_bounds():
@@ -67,11 +68,13 @@ def test_aggregate_majority_and_tie():
 
 def test_features_monotone():
     easy = "A watercolor painting of a fox sleeping in the snow."
+    vague = "make something cool for my thing,   maybe with the details and stuff etc"
     hard = ('An infographic dashboard with four bar charts showing 12%, 18%, 25% and 31%, a title that says '
             '"Quarterly Sales Overview", a footer reading "Source: internal data", and five icons on the left.')
     s_easy, s_hard = heuristic_scores(extract(easy)), heuristic_scores(extract(hard))
     assert composite_score(s_hard) > composite_score(s_easy)
     assert rubric_bucket(s_easy) == "Standard"
+    assert prompt_class(heuristic_scores(extract(vague)))[0] == "unclear"
     df = featurize(pd.DataFrame({"prompt": [easy, hard]}))
     assert {"h_score", "h_bucket"} <= set(df.columns)
 

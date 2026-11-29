@@ -1,67 +1,64 @@
 # Difficulty methodology (one-page write-up)
 
-*Zehan (Leo) Li, PhD. Draft for the Longitude Labs take-home. Numbers in brackets are filled in after the labelled evaluation run.*
+*Zehan (Leo) Li, PhD. Draft for the Longitude Labs take-home. Bracketed items are filled in after the labelled run.*
 
-## 1. What "difficult" means here
+## 1. Definition
 
-A prompt is **fulfilled** when a strict reviewer can tick every explicit requirement in the generated image: each requested object, count, string of text, layout, attribute and exclusion. Aesthetic quality is out of scope; it is noise for this purpose (it varies by taste and by seed, not by prompt).
+Difficulty is how hard it is for an image model to fulfil a prompt. The direct measure would be to generate images and check them, but that is too resource-intensive for this exercise, so difficulty is estimated **from the prompt text alone (NLP only)** along two axes:
 
-Because all requirements must hold at once, success behaves like a product of per-requirement success rates, P(fulfil) ≈ Π pᵢ. Difficulty therefore has two drivers:
+- **Complexity**: how much the prompt asks for. Every extra requirement is another chance to fail.
+- **Clarity**: how clearly and consistently it asks. Unclear prompts force the model to guess, and guesses often miss what the user wanted.
 
-1. **Constraint load**: how many independent, checkable requirements the prompt contains.
-2. **Constraint hardness**: how often current models fail each *type* of requirement.
+| | Simple | Complex |
+|---|---|---|
+| **Clear** | Standard | Challenging |
+| **Unclear** | Challenging | Aspirational |
 
-The bucket definitions in the brief map onto P(fulfil): *Standard* (most models succeed, high P), *Challenging* (sometimes fail, middle), *Aspirational* (almost always fail, P near zero).
+## 2. Metrics
 
-A second, separate axis is **linguistic difficulty**: contradictory or garbled requests cannot be fulfilled as written. It enters the rubric as the `clarity` dimension, kept separate so it can be reported on its own.
+Each metric is scored 0-3 with written anchors (`src/pdc/rubric.py`).
 
-## 2. The rubric
+**Complexity** (0 = little, 3 = a lot):
 
-Nine dimensions, each scored 0-3 with written anchors (`src/pdc/rubric.py`, rendered into the classifier prompt so the human and the LLM use the same codebook):
+| Metric | What is measured | 0 → 3 |
+|---|---|---|
+| Constraint count | separate checkable requirements | 1-3 → 4-6 → 7-10 → 10+ |
+| Text to render | exact text in the image | none → one short string → several strings / dates → many fields or layout rules |
+| Entities and binding | subjects with their own attributes | one → two → three-four → five+ |
+| Quantities and data | exact counts, charts, tables | none → count of 4-6 → counts 7+ / structured diagram → specified values |
+| Spatial layout | constraints on arrangement | free → one relation → several / multi-panel → precise grid or sequence |
+| Specialised content | specific knowledge, unusual depictions | generic → well-known → less common specifics → obscure / counter-intuitive |
 
-| Dimension | Why it is hard for image models |
+**Clarity** (problem severity, 0 = none, 3 = severe):
+
+| Metric | What is measured |
 |---|---|
-| Text rendering | Glyph-level accuracy; error rate rises steeply with string count and length |
-| Counting | Models have no explicit object counter; > 3 items is unreliable |
-| Spatial layout | Relations and ordered layouts are weakly grounded in text encoders |
-| Attribute binding | Attributes leak between entities ("red cube, blue ball" swaps) |
-| Structured / factual content | Charts, stat cards and diagrams look right but encode wrong values |
-| Specific knowledge | Rare named entities, poses, logos and maps are under-represented |
-| Physics, anatomy, viewpoint | Hands, mirrors, transparency, counter-prior scenes |
-| Negation and global rules | "No X" often produces X; strict palettes and gradients drift |
-| Clarity | Contradictions make the prompt unfulfillable as written |
+| Ambiguity | could readers picture substantially different images? |
+| Internal consistency | do requirements conflict (e.g. "7 PM to 12 PM")? |
+| Missing information | content requested but not supplied ("include the details") |
+| Language quality | typos or grammar that obscure meaning |
+| Organisation | is it clear which instruction applies to which element? |
 
-The dimensions come from the failure categories that recur across public T2I evaluations (T2I-CompBench, GenEval, DrawBench, TIFA, Davidsonian Scene Graph and text-rendering benchmarks), and were checked against the prompt set itself: the set is dominated by design artefacts (invitations, cards, posters, dashboards, UI mock-ups), so text and structured-content load are weighted most heavily.
+**Axis rules** (starting thresholds, recalibrated on the labelled set):
+- **Complex** if the complexity metrics sum to ≥ 7 (of 18), or any one is 3.
+- **Unclear** if the clarity metrics sum to ≥ 4 (of 15), or any one is ≥ 2.
 
-**Decision rule** (default; the LLM may depart from it with a stated reason):
-- *Aspirational* if text, data or count scores 3; or three or more dimensions score ≥ 2; or two or more score 3.
-- *Standard* if no dimension exceeds 1 and at most three dimensions score 1.
-- *Challenging* otherwise.
+## 3. Ground truth
 
-## 3. Ground truth and annotation protocol
-
-This is the part borrowed from building clinical and biomedical benchmarks, where label quality decides whether any downstream number means anything:
-
-- **Codebook first, labels second.** The rubric anchors were written before labelling, and the same text is the LLM's instructions, so the two are measured against one definition.
-- **Stratified sample.** The [50] manual prompts are drawn evenly across quintiles of an LLM-free heuristic score, so the rare *Aspirational* and *Standard* buckets both have enough support for per-bucket precision and recall to be meaningful.
-- **Blind and ordered at random.** The annotation sheet is shuffled and shows no model output.
-- **No contamination.** Labels live outside the repository history; the classifier's few-shot examples are synthetic; `pdc evaluate` checks that no labelled prompt appears in any prompt file.
-- **Uncertainty reported.** With n ≈ 50, a point accuracy is misleading, so every metric comes with a 95% bootstrap interval, and Cohen's kappa (unweighted and linearly weighted, since the buckets are ordinal) is reported alongside accuracy.
+- A 50-prompt sample is drawn evenly across levels of a keyword-based difficulty score, so all three buckets have enough examples for per-bucket precision and recall.
+- The prompts are labelled by hand with the same metrics, shuffled, and without seeing any model output.
+- The labels are kept out of the repository and out of the prompt, so the classifier cannot be tuned on them.
 
 ## 4. Automation
 
-`claude-opus-5-5` reads the rubric, lists the prompt's atomic requirements (TIFA/DSG-style decomposition), scores each dimension, applies the decision rule, and returns structured JSON. Three self-consistency samples per prompt are majority-voted; ties go to the harder bucket and are flagged. Every call is logged to `llm_logs/*.jsonl`.
+`claude-opus-5-5` receives the metric definitions, lists the prompt's checkable requirements, scores each metric, decides clarity and complexity, and returns the bucket as structured JSON. Each prompt is run three times and the majority wins. A keyword-count baseline (`src/pdc/features.py`) scores the same metrics without an LLM, for comparison. Every API call is logged.
 
-Two baselines are scored on the same gold set: the deterministic rule applied to the LLM's own dimension scores (separating scoring error from decision error), and a regex-feature heuristic with no LLM at all.
+## 5. Accuracy
 
-## 5. Results
+Against the manual labels: a 3×3 confusion matrix, precision and recall per bucket, accuracy, and Cohen's kappa, with 95% bootstrap intervals because ~50 labels is a small sample.
 
-[Confusion matrix, per-bucket precision/recall with CIs, and kappa from `outputs/eval/report.md`.]
-
-[Bucket distribution over the 1,025 prompts.]
+[Results from `outputs/eval/report.md`.]
 
 ## 6. Limits and the ideal case
 
-The rubric estimates difficulty from the prompt text. The direct measure is behavioural: generate images with several models and seeds, check each atomic requirement with a vision-language model, and use the fulfilment rate as ground truth (`src/pdc/probe.py`). That would also allow the rubric thresholds to be calibrated against observed failure rates instead of judgment.
-
-For a reference of what a full-scale evaluation looks like, see FinCosmos (Cao et al., 2026, arXiv:2611.07464), which I co-authored: programs that verify what they can and bound the LLM judge, veto rules, seeded task generation, and an expert study reporting judge-human agreement (κ = 0.87 against expert-expert κ = 0.93).
+The text-only estimate is a proxy. The ideal case generates images with several models and checks each requirement with a vision-language model (`src/pdc/probe.py`, not run here); FinCosmos (Cao et al., 2026, arXiv:2611.07464), which I co-authored, is a reference for that kind of evaluation at full scale.

@@ -2,9 +2,10 @@
 
 Design (see docs/difficulty_augmentation.md for the full strategy and risks):
 
-* **Targeted operators.** Each rewrite adds 1-2 constraints from rubric dimensions
-  known to break image models (text, count, spatial, binding, knowledge, physics,
-  negation), chosen by the LLM for fit with the prompt's purpose.
+* **Targeted operators on both axes.** Each rewrite either adds 1-2 requirements
+  (complexity: text, count, spatial, binding, knowledge) or makes the request less
+  fully specified in the way real users do (clarity: underspecify, vague_reference),
+  chosen by the LLM for fit with the prompt's purpose.
 * **Length-matched control.** The same prompts are also rewritten with a
   ``control`` operator that adds the same amount of *non-constraining* detail
   (mood, lighting, style). Difficulty gains are reported as treatment minus
@@ -28,7 +29,11 @@ from .features import featurize
 from .llm import LLMClient, LLMConfig
 
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
-OPERATORS = ("text", "count", "spatial", "binding", "knowledge", "physics", "negation")
+# Complexity operators add checkable requirements; clarity operators reproduce the
+# under-specification real users write. Both move a prompt along one axis of the 2x2.
+COMPLEXITY_OPS = ("text", "count", "spatial", "binding", "knowledge")
+CLARITY_OPS = ("underspecify", "vague_reference")
+OPERATORS = COMPLEXITY_OPS + CLARITY_OPS
 
 CONTROL_BLOCK = (
     "\n## Control condition\nThis is a CONTROL rewrite. Use only the `control` operator: add a similar amount of "

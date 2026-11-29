@@ -10,7 +10,7 @@ import pandas as pd
 
 from .io import LABELS
 from .llm import LLMClient, LLMConfig
-from .rubric import DIM_KEYS, composite_score, rubric_bucket, rubric_markdown
+from .rubric import DIM_KEYS, clarity_problem_total, complexity_total, composite_score, rubric_bucket, rubric_markdown
 
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
 
@@ -24,12 +24,14 @@ CLASSIFY_SCHEMA = {
             "required": list(DIM_KEYS),
             "additionalProperties": False,
         },
+        "clarity": {"type": "string", "enum": ["clear", "unclear"]},
+        "complexity": {"type": "string", "enum": ["simple", "complex"]},
         "bucket": {"type": "string", "enum": list(LABELS)},
         "departs_from_rule": {"type": "boolean"},
         "confidence": {"type": "number"},
         "rationale": {"type": "string"},
     },
-    "required": ["requirements", "scores", "bucket", "departs_from_rule", "confidence", "rationale"],
+    "required": ["requirements", "scores", "clarity", "complexity", "bucket", "departs_from_rule", "confidence", "rationale"],
     "additionalProperties": False,
 }
 
@@ -54,6 +56,10 @@ def classify_one(client: LLMClient, system: str, pid: str, prompt: str, sample: 
     return {
         **row,
         **{f"llm_{k}": v for k, v in scores.items()},
+        "llm_clarity": res.data["clarity"],
+        "llm_complexity": res.data["complexity"],
+        "llm_complexity_total": complexity_total(scores),
+        "llm_clarity_problem_total": clarity_problem_total(scores),
         "llm_bucket": res.data["bucket"],
         "llm_rule_bucket": rubric_bucket(scores),
         "llm_score": composite_score(scores),

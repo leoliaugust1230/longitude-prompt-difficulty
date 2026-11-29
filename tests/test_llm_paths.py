@@ -21,15 +21,16 @@ class FakeClient:
 
 def test_system_prompt_renders_rubric():
     sp = load_system_prompt()
-    assert "{rubric}" not in sp and all(f"### {k} " in sp for k in DIM_KEYS)
+    assert "{rubric}" not in sp and all(f"### {k} " in sp for k in DIM_KEYS) and "Clarity metrics" in sp
 
 
 def test_classify_one():
-    payload = {"requirements": ["a", "b"], "scores": {**{k: 0 for k in DIM_KEYS}, "text": 3},
-               "bucket": "Aspirational", "departs_from_rule": False, "confidence": 0.8, "rationale": "dense text"}
+    payload = {"requirements": ["a", "b"], "scores": {**{k: 0 for k in DIM_KEYS}, "text": 3, "ambiguity": 2},
+               "clarity": "unclear", "complexity": "complex", "bucket": "Aspirational", "departs_from_rule": False, "confidence": 0.8, "rationale": "dense text"}
     row = classify_one(FakeClient({"classify": payload}), "SYS", "id1", "a prompt")
     assert row["llm_bucket"] == "Aspirational" and row["llm_rule_bucket"] == "Aspirational"
     assert row["llm_n_requirements"] == 2 and row["error"] is None
+    assert row["llm_clarity"] == "unclear" and row["llm_complexity"] == "complex"
 
 
 def test_classify_one_refusal():

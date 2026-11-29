@@ -1,15 +1,17 @@
-"""The difficulty rubric: one source of truth for the LLM prompt, the heuristic
-baseline, the annotation sheet and the bucket decision rule.
+"""The difficulty rubric: two NLP-only axes, clarity and complexity.
 
-First-principles model
-----------------------
-A text-to-image prompt is *fulfilled* only when every explicit constraint in it is
-satisfied. Treating constraints as roughly independent, P(success) ~= prod_i p_i, so
-difficulty is driven by (a) how many verifiable constraints a prompt contains and
-(b) how hard each type of constraint is for current diffusion/autoregressive image
-models. Published failure analyses (T2I-CompBench, GenEval, DrawBench, TIFA, DSG,
-text-rendering benchmarks) converge on the same weak spots, which become the
-dimensions below. Each is scored 0-3 by the annotator or the LLM.
+Difficulty is read from the prompt text alone (no image generation):
+
+    | class            | bucket        |
+    |------------------|---------------|
+    | clear, simple    | Standard      |
+    | clear, complex   | Challenging   |
+    | unclear, simple  | Challenging   |
+    | unclear, complex | Aspirational  |
+
+Each axis is measured by a small set of metrics scored 0-3 with written anchors.
+The same definitions drive the LLM classifier prompt, the annotation sheet and the
+keyword baseline, so all three measure the same thing.
 """
 from __future__ import annotations
 
@@ -17,139 +19,133 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class Dimension:
+class Metric:
     key: str
+    axis: str  # "complexity" or "clarity"
     name: str
     question: str
-    levels: tuple[str, str, str, str]  # descriptions for scores 0..3
-    weight: float  # relative failure risk at a given level; used for the composite score
+    levels: tuple[str, str, str, str]  # anchors for scores 0..3
 
 
-DIMENSIONS: tuple[Dimension, ...] = (
-    Dimension(
-        "text", "Text rendering",
-        "How much exact text must appear legibly and correctly in the image?",
-        ("No required text.",
-         "One short string (<= ~4 words), placement free.",
-         "Several strings or a sentence; or specific font/placement for a short string.",
-         "Dense copy: many fields/lines, long sentences, exact numbers/dates/addresses, per-line layout or typography rules."),
-        1.3,
-    ),
-    Dimension(
-        "count", "Counting and enumeration",
-        "Does the prompt require exact quantities of objects or parts?",
-        ("No counts, or counts of 1.",
-         "One small count (2-3).",
-         "A count of 4-6, or two different counted sets.",
-         "Counts >= 7, several counted sets, or counts tied to attributes (\"three red, two blue\")."),
-        1.1,
-    ),
-    Dimension(
-        "spatial", "Spatial layout and composition",
-        "How constrained is the arrangement of elements?",
-        ("Free composition.",
-         "One simple relation (\"in the background\", \"on the left\").",
-         "Several relations, a multi-panel or grid layout, or a specific camera framing.",
-         "Precise multi-element layout (ordered sequence, clockwise cycle, side-by-side cards with sub-elements, mirrored/nested views)."),
-        1.0,
-    ),
-    Dimension(
-        "binding", "Attribute binding and entity count",
-        "How many distinct entities carry distinct attributes that must not leak between them?",
-        ("One main subject.",
-         "Two entities, or one entity with several attributes.",
-         "Three to four entities with distinct attributes/actions.",
-         "Five or more entities, or crowded scenes where each entity has its own attributes/actions."),
-        1.0,
-    ),
-    Dimension(
-        "data", "Structured or factual content",
-        "Must the image encode structured information correctly (charts with values, tables, maps, diagrams, UI screens, step-by-step instructions)?",
-        ("None.",
-         "Decorative chart/diagram/UI with no values to verify.",
-         "Diagram or UI whose structure must be correct (process cycle, flowchart, labelled parts).",
-         "Exact data: charts or stat cards with specified numbers, tables, accurate maps, multi-step instructional graphics."),
-        1.3,
-    ),
-    Dimension(
-        "knowledge", "Specific knowledge and named entities",
-        "Does success depend on rendering a specific real thing correctly?",
-        ("Generic objects and scenes.",
-         "Well-known, visually canonical entities (Eiffel Tower, a golden retriever).",
-         "Less common specifics: particular species, named poses, constellations, period-accurate details, real brands.",
-         "Obscure or easily-confused specifics, exact logos or likenesses, technically precise depictions."),
-        0.9,
-    ),
-    Dimension(
-        "physics", "Physical, anatomical and viewpoint plausibility",
-        "Does the prompt demand hard geometry, anatomy, reflections, unusual viewpoints or counter-prior scenes?",
-        ("Common, prior-aligned scene.",
-         "Mild challenge: hands doing something simple, a reflection, a common action.",
-         "Hard: complex poses, interacting hands/bodies, mirrors, transparency, impossible-to-fake viewpoints (both sides of a card visible).",
-         "Counter-prior or self-contradictory physics (horse riding an astronaut, object-inside-object recursion), or several hard items at once."),
-        1.0,
-    ),
-    Dimension(
-        "negation", "Negation, exclusion and global constraints",
-        "Are there exclusions or global constraints that models tend to ignore?",
-        ("None.",
-         "One mild global constraint (\"black and white\", a colour theme).",
-         "A negation (\"no people\", \"without text\") or a strict global rule (exact gradient, palette limits, aspect ratio + layout).",
-         "Several negations/strict global rules that interact with other constraints."),
-        0.8,
-    ),
-    Dimension(
-        "clarity", "Linguistic clarity and internal consistency",
-        "Is the request clear and internally consistent? (Confusing or contradictory requests cannot be fulfilled as written.)",
-        ("Clear and consistent.",
-         "Minor typos or mild vagueness that do not change what to draw.",
-         "Ambiguity that forces the model to guess on an important element.",
-         "Contradictory or garbled instructions (e.g. impossible times, conflicting placements)."),
-        0.7,
-    ),
+COMPLEXITY = (
+    Metric("constraints", "complexity", "Constraint count",
+           "How many separate, checkable requirements does the prompt contain (objects, attributes, text, layout, style rules)?",
+           ("1-3 requirements.", "4-6 requirements.", "7-10 requirements.", "More than 10 requirements.")),
+    Metric("text", "complexity", "Text to render",
+           "How much exact text must appear in the image?",
+           ("None.", "One short string (up to ~4 words).",
+            "Several strings, a sentence, or exact dates/times/prices.",
+            "Many fields or lines, long passages, or per-line font and placement rules.")),
+    Metric("entities", "complexity", "Entities and attribute binding",
+           "How many distinct subjects or objects carry their own attributes or actions?",
+           ("One main subject.", "Two, or one with several attributes.",
+            "Three or four, each with distinct attributes or actions.",
+            "Five or more, or a crowded scene where each has its own attributes.")),
+    Metric("quantities", "complexity", "Quantities and data",
+           "Does the prompt require exact counts or numeric/structured content?",
+           ("None, or counts of 1-3.", "A count of 4-6, or a decorative chart.",
+            "Several counts, counts of 7+, or a diagram whose structure must be correct.",
+            "Charts, tables or stat cards with specified values.")),
+    Metric("layout", "complexity", "Spatial layout",
+           "How constrained is the arrangement of elements?",
+           ("Free composition.", "One simple relation (e.g. 'in the background').",
+            "Several relations, a specific framing, or a multi-panel layout.",
+            "A precise multi-element layout (ordered sequence, grid of cards, nested views).")),
+    Metric("specificity", "complexity", "Specialised content",
+           "Does success depend on specific real-world knowledge or unusual depictions?",
+           ("Generic objects and scenes.", "Well-known entities or common actions.",
+            "Less common specifics (species, named poses, real brands, reflections, hands doing something).",
+            "Obscure or technically precise content, or counter-intuitive scenes.")),
 )
 
-DIM_KEYS = tuple(d.key for d in DIMENSIONS)
-# Dimensions whose top level is, in practice, near-certain failure for current models,
-# so a 3 on any of them decides the bucket on its own.
-HARD_CAP_DIMS = ("text", "data", "count")
+CLARITY = (
+    Metric("ambiguity", "clarity", "Ambiguity",
+           "Could a reasonable reader picture substantially different images from this prompt?",
+           ("One clear reading.", "Minor vagueness that does not change what to draw.",
+            "An important element is vague or has several plausible readings.",
+            "The main subject or purpose is unclear.")),
+    Metric("consistency", "clarity", "Internal consistency",
+           "Do any requirements conflict with each other or with physical/common sense?",
+           ("No conflicts.", "A small tension a model can easily resolve.",
+            "A real conflict that forces the model to drop or bend a requirement.",
+            "Several conflicts, or a requirement that cannot be satisfied as written.")),
+    Metric("completeness", "clarity", "Missing information",
+           "Does the prompt ask for content without supplying it (e.g. 'include the date and address' with no date or address)?",
+           ("Everything needed is given.", "One minor detail left to the model.",
+            "Key content must be invented by the model.",
+            "Most of the required content is missing.")),
+    Metric("language", "clarity", "Language quality",
+           "Do typos, grammar or word choice obscure the meaning?",
+           ("Clean.", "Typos that do not affect meaning.",
+            "Errors that make part of the request uncertain.",
+            "Hard to parse; meaning must be guessed.")),
+    Metric("structure", "clarity", "Organisation",
+           "Is it clear which attribute or instruction applies to which element?",
+           ("Clear scope throughout.", "One loose reference that is easy to resolve.",
+            "Scattered or nested instructions where scope is unclear in places.",
+            "Instructions are tangled; it is unclear what applies to what.")),
+)
+
+METRICS = COMPLEXITY + CLARITY
+METRIC_KEYS = tuple(m.key for m in METRICS)
+COMPLEXITY_KEYS = tuple(m.key for m in COMPLEXITY)
+CLARITY_KEYS = tuple(m.key for m in CLARITY)
+DIM_KEYS = METRIC_KEYS  # name used elsewhere in the package
+
+# Axis thresholds: starting values, to be recalibrated on the labelled set.
+COMPLEX_TOTAL = 7   # complexity total (0-18) at or above this -> complex
+UNCLEAR_TOTAL = 4   # clarity-problem total (0-15) at or above this -> unclear
+CLASS_TO_BUCKET = {
+    ("clear", "simple"): "Standard",
+    ("clear", "complex"): "Challenging",
+    ("unclear", "simple"): "Challenging",
+    ("unclear", "complex"): "Aspirational",
+}
 
 
-def composite_score(scores: dict[str, int]) -> float:
-    """Weighted sum of dimension scores, normalised to 0-100."""
-    max_total = sum(3 * d.weight for d in DIMENSIONS)
-    total = sum(d.weight * int(scores.get(d.key, 0)) for d in DIMENSIONS)
-    return round(100 * total / max_total, 1)
+def complexity_total(scores: dict[str, int]) -> int:
+    return sum(int(scores.get(k, 0)) for k in COMPLEXITY_KEYS)
+
+
+def clarity_problem_total(scores: dict[str, int]) -> int:
+    return sum(int(scores.get(k, 0)) for k in CLARITY_KEYS)
+
+
+def is_complex(scores: dict[str, int]) -> bool:
+    """Complex if the total load is high, or any single complexity metric is at its maximum."""
+    return complexity_total(scores) >= COMPLEX_TOTAL or any(int(scores.get(k, 0)) >= 3 for k in COMPLEXITY_KEYS)
+
+
+def is_unclear(scores: dict[str, int]) -> bool:
+    """Unclear if any clarity problem is serious (>= 2), or several small ones add up."""
+    return clarity_problem_total(scores) >= UNCLEAR_TOTAL or any(int(scores.get(k, 0)) >= 2 for k in CLARITY_KEYS)
+
+
+def prompt_class(scores: dict[str, int]) -> tuple[str, str]:
+    return ("unclear" if is_unclear(scores) else "clear", "complex" if is_complex(scores) else "simple")
 
 
 def rubric_bucket(scores: dict[str, int]) -> str:
-    """Deterministic decision rule from dimension scores to a bucket.
+    return CLASS_TO_BUCKET[prompt_class(scores)]
 
-    Aspirational: any hard-cap dimension at 3, or >= 3 dimensions at >= 2, or
-                  >= 2 dimensions at 3.
-    Standard:     no dimension above 1 and at most 3 dimensions at 1.
-    Challenging:  everything else.
 
-    The thresholds are a starting hypothesis; ``pdc evaluate`` reports how well the
-    rule agrees with manual labels so they can be recalibrated on held-out data.
-    """
-    s = {k: int(scores.get(k, 0)) for k in DIM_KEYS}
-    n3 = sum(v >= 3 for v in s.values())
-    n2 = sum(v >= 2 for v in s.values())
-    n1 = sum(v >= 1 for v in s.values())
-    if any(s[k] >= 3 for k in HARD_CAP_DIMS) or n2 >= 3 or n3 >= 2:
-        return "Aspirational"
-    if n2 == 0 and n1 <= 3:
-        return "Standard"
-    return "Challenging"
+def composite_score(scores: dict[str, int]) -> float:
+    """0-100 difficulty score; the two axes are weighted equally."""
+    c = complexity_total(scores) / (3 * len(COMPLEXITY_KEYS))
+    u = clarity_problem_total(scores) / (3 * len(CLARITY_KEYS))
+    return round(50 * (c + u), 1)
 
 
 def rubric_markdown() -> str:
-    """Render the rubric as a Markdown table block for prompts and docs."""
-    lines = []
-    for d in DIMENSIONS:
-        lines.append(f"### {d.key} - {d.name}\n{d.question}")
-        for i, desc in enumerate(d.levels):
-            lines.append(f"- {i}: {desc}")
-        lines.append("")
-    return "\n".join(lines).strip()
+    """Render the metrics as Markdown for the classifier prompt and docs."""
+    out = []
+    for axis, metrics, note in (
+        ("Complexity", COMPLEXITY, "how much the prompt asks for (0 = little, 3 = a lot)"),
+        ("Clarity", CLARITY, "how serious each clarity problem is (0 = none, 3 = severe)"),
+    ):
+        out.append(f"## {axis} metrics: {note}\n")
+        for m in metrics:
+            out.append(f"### {m.key} - {m.name}\n{m.question}")
+            out += [f"- {i}: {d}" for i, d in enumerate(m.levels)]
+            out.append("")
+    return "\n".join(out).strip()

@@ -2,19 +2,22 @@
 
 ## Strategy
 
-Raise difficulty by adding **one or two targeted constraints** from the rubric dimensions known to break image models, chosen to fit the prompt's purpose so the result still reads like a real request.
+Move prompts along the two axes of the method, in the ways real users write:
 
-| Operator | Example edit (birthday invitation) |
-|---|---|
-| text | add a specific RSVP line: "RSVP to Maya by May 20" |
-| count | "a few balloons" becomes "six balloons" |
-| spatial | "the cake sits to the left of the gift pile" |
-| binding | "the girl in the yellow dress holds the cake; the boy in blue holds the balloons" |
-| knowledge | "flowers" becomes "pink peonies" |
-| physics | "her reflection visible in the shop window" |
-| negation | "no other text besides the title and details" |
+- **More complex (preferred):** add 1-2 checkable requirements that fit the prompt's purpose.
+- **Less clear (sparingly):** leave content unspecified or loosen one description, as users often do.
 
-Rules for the rewriter (`prompts/augment_v1.md`): keep every original requirement, keep the user's voice and purpose, add at most 40 words, no contradictions, no stacking unrelated tricks.
+| Operator | Axis | Example edit (birthday invitation) |
+|---|---|---|
+| text | complexity | add "RSVP to Maya by May 20" |
+| count | complexity | "a few balloons" becomes "six balloons" |
+| spatial | complexity | "the cake sits to the left of the gift pile" |
+| binding | complexity | "the girl in yellow holds the cake; the boy in blue holds the balloons" |
+| knowledge | complexity | "flowers" becomes "pink peonies" |
+| underspecify | clarity | list of party details becomes "include the party details" |
+| vague_reference | clarity | "pastel pink and mint" becomes "a fun color scheme" |
+
+Rules for the rewriter (`prompts/augment_v1.md`): keep the user's voice and purpose, keep every original requirement when adding complexity, add at most 40 words, no contradictions or garbled text.
 
 ## Pitfalls and how each is handled
 
@@ -23,8 +26,9 @@ Rules for the rewriter (`prompts/augment_v1.md`): keep every original requiremen
 | **Contrived prompts** (a checklist of tricks) | Blind A/B naturalness judge with randomised order; rewrites rated below 3/5 or judged to change intent are rejected, and the rejection rate is reported |
 | **Length confound** (longer looks harder to a classifier) | A length-matched **control arm** adds the same amount of non-constraining detail. Effect = treatment minus control |
 | **Goodharting the classifier** (the same model family writes and grades) | Difficulty is also measured with the LLM-free heuristic features; the definitive test is the image-generation probe (`src/pdc/probe.py`) |
-| **Intent drift** | Judge checks `same_intent`; rewrites must keep every original requirement |
-| **Impossible prompts** | Rule against contradictions; the `clarity` dimension flags any that slip through |
+| **Intent drift** | Judge checks `same_intent`; complexity rewrites must keep every original requirement |
+| **Making prompts worse rather than harder** (lowering clarity measures user error, not model capability) | Clarity operators are limited to natural under-specification, used sparingly, and reported separately from complexity operators |
+| **Impossible prompts** | Rule against contradictions; the consistency metric flags any that slip through |
 | **Collapsing diversity** (every prompt gets the same trick) | Operator use is logged per rewrite and its distribution reported |
 | **Safety** | Rewriter is told not to add real private individuals or unsafe content |
 
