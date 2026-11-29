@@ -2,7 +2,7 @@
 
 Longitude Labs take-home exercise. Sorts 1,025 (actual number of prompts in the sheet) text-to-image prompts into **Standard / Challenging / Aspirational** by how hard they are for an image model to fulfill, measures the classifier against hand labels, and systematically makes prompts harder without making them contrived.
 
-> Submitted for the Longitude Labs interview process. The prompt set itself is not included (see [data/raw/README.md](data/raw/README.md)).
+> Submitted for the Longitude Labs interview process. Longitude's prompt set, and every output that quotes it (labels, per-prompt results, LLM logs), is delivered with the submission rather than published in this public repo; see [data/raw/README.md](data/raw/README.md).
 
 ## Approach
 
@@ -26,7 +26,7 @@ The delivered method is NLP-only because generating images for 1,025 prompts is 
 | All 1,025 prompts with labels | `outputs/Take_Home_Prompts_classified.xlsx` (rule bucket + Claude's bucket per prompt) and `outputs/classifications.csv` (all scores); generated locally, submitted directly, not committed |
 | Confusion matrix + per-bucket precision/recall | [outputs/eval/report.md](outputs/eval/report.md) (rule baseline vs Claude on gold), [outputs/calibration/calibration_report.md](outputs/calibration/calibration_report.md) |
 | Difficulty-increase strategy, implementation, efficacy | [docs/difficulty_augmentation.md](docs/difficulty_augmentation.md), [src/pdc/augment.py](src/pdc/augment.py), `outputs/augment/` |
-| All LLM chats | `llm_logs/*.jsonl` (every API call; contains prompt text, so submitted directly) and `chats/` (interactive sessions) |
+| All LLM chats | `llm_logs/*.jsonl`: every API call the pipeline made (system prompt, prompt, Claude's reply, tokens), delivered as `llm_chats.zip` with the submission because it contains prompt text; interactive working sessions exported to `chats/` |
 | Code | `src/pdc/`, `tests/` |
 
 ## Run it
