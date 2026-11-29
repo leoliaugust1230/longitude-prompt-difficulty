@@ -23,4 +23,8 @@ outputs/eval/*
 outputs/calibration/*
 !outputs/calibration/thresholds.json
 !outputs/calibration/calibration_report.md
+# Part 5: aggregate efficacy only (rewrites contain prompt text)
+!outputs/augment/
+outputs/augment/*
+!outputs/augment/efficacy.json
 llm_logs/*.jsonl

@@ -131,7 +131,7 @@ def efficacy(orig_pred: pd.DataFrame, aug_pred: pd.DataFrame, aug: pd.DataFrame)
     from .io import LABEL_TO_INT
 
     out: dict = {}
-    base = orig_pred.set_index("id")
+    base = orig_pred.drop_duplicates("id").set_index("id")  # the prompt set has one duplicate
     h_orig = featurize(aug[["id", "original_prompt"]].rename(columns={"original_prompt": "prompt"})
                        .drop_duplicates("id")).set_index("id")["h_score"]
     for arm in ("treatment", "control"):
