@@ -59,6 +59,13 @@ Against the manual labels: a 3×3 confusion matrix, precision and recall per buc
 
 [Results from `outputs/eval/report.md`.]
 
-## 6. Limits and the ideal case
+## 6. The ideal case (not run here)
 
-The text-only estimate is a proxy. The ideal case generates images with several models and checks each requirement with a vision-language model (`src/pdc/probe.py`, not run here); FinCosmos (Cao et al., 2026, arXiv:2611.07464), which I co-authored, is a reference for that kind of evaluation at full scale.
+The NLP-only scheme is a proxy. With enough compute, difficulty would be measured directly (`src/pdc/probe.py`):
+
+1. **Round trip:** prompt → text-to-image model → image → image-to-text model → description, then measure how far the description is from the original prompt.
+2. **Difficulty measures:** time to completion, token consumption, and the linguistic distance (lost words such as rendered text, names, counts) and semantic distance (embedding similarity) between prompt and description.
+3. **Noise:** subjective and technical image quality affects the description without saying anything about the prompt, so it is scored per image and controlled for (low-quality renders dropped or used as a covariate).
+4. **Model selection strategy:** several text-to-image models across capability tiers and seeds, so the buckets match their definitions (Standard: most models succeed; Aspirational: almost none do), with one fixed strong image-to-text model so captioning error is constant, checked against a second captioner on a subsample.
+
+The NLP-only labels and the round-trip scores can then be compared directly, which tests whether clarity and complexity predict real failure.

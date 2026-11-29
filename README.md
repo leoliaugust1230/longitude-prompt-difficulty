@@ -8,9 +8,14 @@ Longitude Labs take-home exercise. Sorts 1,025 text-to-image prompts into **Stan
 
 Difficulty is estimated from the prompt text alone along two axes: **complexity** (how much the prompt asks for: requirement count, text to render, entities, quantities, layout, specialised content) and **clarity** (ambiguity, internal consistency, missing information, language quality, organisation). Each metric is scored 0-3; clear + simple is Standard, clear + complex or unclear + simple is Challenging, and unclear + complex is Aspirational. The same metrics are used by the human annotator, the LLM classifier and a keyword baseline. Accuracy is reported with a confusion matrix, per-bucket precision/recall and kappa. See [docs/methodology.md](docs/methodology.md).
 
-## Reference: the ideal case
+## The ideal case
 
-This repo keeps the method simple for a 3-hour exercise. For what a full-scale version would look like, see [FinCosmos](https://arxiv.org/abs/2611.07464) (Cao et al., 2026), an evaluation benchmark I co-authored: programmatic checks that bound the LLM judge, veto rules, seeded task generation, and a two-phase expert study with judge-human agreement. The optional `src/pdc/probe.py` (generate images, check each requirement with a VLM) is the step in that direction for this task.
+The delivered method is NLP-only because generating images for 1,025 prompts is too resource-intensive here. The ideal-case design, sketched in [`src/pdc/probe.py`](src/pdc/probe.py) and [docs/methodology.md](docs/methodology.md#6-the-ideal-case-not-run-here):
+
+1. **Round trip:** prompt → text-to-image → image → image-to-text → description; compare the description with the prompt.
+2. **Difficulty measures:** time to completion, token consumption, linguistic and semantic distance.
+3. **Noise:** image quality is scored and controlled for, so a bad render is not mistaken for a hard prompt.
+4. **Model selection:** several text-to-image models and seeds, one fixed image-to-text model.
 
 ## Deliverables map
 
@@ -54,7 +59,7 @@ src/pdc/
   evaluate.py            confusion matrix, P/R/F1, kappa, bootstrap CIs, signal correlations
   sample.py              stratified annotation sample
   augment.py             difficulty operators, control arm, naturalness judge, efficacy
-  probe.py               optional image-generation + VQA probe (behavioural ground truth)
+  probe.py               ideal case: text-to-image -> image-to-text round trip (not run)
   llm.py                 Claude client: structured output, cache, JSONL transcripts
 data/raw/                the unlabeled prompt set
 data/labels/             hand labels (gitignored, supplied separately)
