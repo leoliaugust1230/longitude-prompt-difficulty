@@ -38,7 +38,7 @@ def out_dir(*parts: str) -> Path:
 
 def _require_api(offline: bool) -> None:
     if not offline and not api_available():
-        sys.exit("No ANTHROPIC_API_KEY set. Export one, or pass --offline to use the heuristic baseline only.")
+        sys.exit("No API key set. Export LONGITUDE_API_KEY (or ANTHROPIC_API_KEY), or pass --offline to use the heuristic baseline only.")
 
 
 def cmd_features(cfg, args):
@@ -147,7 +147,7 @@ def cmd_calibrate(cfg, args):
         if overlap:
             sys.exit(f"{len(overlap)} calibration prompts are also in the gold set; they must be disjoint.")
     if "llm_constraints" not in merged or merged["llm_constraints"].isna().all():
-        sys.exit("Calibration needs LLM metric scores: set ANTHROPIC_API_KEY so the calibration prompts can be classified.")
+        sys.exit("Calibration needs LLM metric scores: set LONGITUDE_API_KEY (or ANTHROPIC_API_KEY) so the calibration prompts can be classified.")
     t, report = fit(merged)
     d = out_dir("calibration")
     save(t, report, d / "thresholds.json")

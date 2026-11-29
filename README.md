@@ -38,7 +38,7 @@ make build                      # add PIP_CERT=/path/ca.crt behind a TLS-interce
 make test                       # unit tests (no network)
 make features                   # LLM-free features + heuristic baseline
 make sample                     # 50-prompt stratified annotation sheet
-export ANTHROPIC_API_KEY=...
+export LONGITUDE_API_KEY=...          # or ANTHROPIC_API_KEY
 make classify                   # all prompts, 3 self-consistency samples each
 # put labels in data/labels/ (see data/labels/README.md)
 make calibrate                  # fit axis cut-offs on the 13 calibration prompts (robust to unbalanced cells), then freeze

@@ -15,6 +15,6 @@ RUN --mount=type=secret,id=pipcert,required=false \
 COPY . .
 ENV PYTHONPATH=/app/src
 
-# ANTHROPIC_API_KEY is passed at run time (never baked into the image).
+# LONGITUDE_API_KEY (or ANTHROPIC_API_KEY) is passed at run time (never baked into the image).
 ENTRYPOINT ["python", "-m", "pdc"]
 CMD ["--help"]

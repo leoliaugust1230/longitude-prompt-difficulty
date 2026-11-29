@@ -2,7 +2,7 @@ IMAGE ?= pdc
 comma := ,
 # Optional: make build PIP_CERT=/path/to/ca.crt  (behind a TLS-intercepting proxy)
 SECRET := $(if $(PIP_CERT),--secret id=pipcert$(comma)src=$(PIP_CERT))
-RUN = docker run --rm -e ANTHROPIC_API_KEY -v $(PWD)/outputs:/app/outputs -v $(PWD)/llm_logs:/app/llm_logs -v $(PWD)/data:/app/data $(IMAGE)
+RUN = docker run --rm -e LONGITUDE_API_KEY -e ANTHROPIC_API_KEY -v $(PWD)/outputs:/app/outputs -v $(PWD)/llm_logs:/app/llm_logs -v $(PWD)/data:/app/data $(IMAGE)
 
 .PHONY: build test features sample classify classify-offline calibrate evaluate pilot augment all
 
@@ -18,7 +18,7 @@ features:         ## LLM-free features + heuristic baseline
 sample:           ## Stratified 50-prompt annotation sheet
 	$(RUN) sample --n 50
 
-classify:         ## LLM classification of all prompts (needs ANTHROPIC_API_KEY)
+classify:         ## LLM classification of all prompts (needs LONGITUDE_API_KEY or ANTHROPIC_API_KEY)
 	$(RUN) classify --n-samples 3
 
 classify-offline: ## Heuristic-only classification, no API calls
