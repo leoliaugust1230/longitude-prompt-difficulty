@@ -127,6 +127,18 @@ Matches with the hand labels (calibration out of 13, gold out of 25):
 
 **Next step.** A larger calibration set (more clear-simple and clear-complex examples) so the complexity cut-off can pass the leave-one-out gate on calibration data alone, then one final gold evaluation.
 
+### Full prompt set (1,025 prompts, 1 vote, frozen cut-offs)
+
+Every prompt was classified once (1,024 unique; the duplicate takes its twin's labels), with no failures. The labels themselves are not committed; they are delivered as `outputs/Take_Home_Prompts_classified.xlsx` with both buckets per prompt.
+
+| bucket | rule (baseline) | Claude's own | gold labels, for reference |
+|---|---|---|---|
+| Standard | 64 (6%) | 76 (7%) | 7 of 25 (28%) |
+| Challenging | 437 (43%) | 617 (60%) | 16 of 25 (64%) |
+| Aspirational | 523 (51%) | 331 (32%) | 2 of 25 (8%) |
+
+The two methods agree on 79% of prompts. Almost all disagreements (195) are rule Aspirational → Claude Challenging. Both put far more prompts in Aspirational than the hand labels suggest, the rule much more so; this is the complexity cut-off problem seen on gold (total ≥ 7 calls most prompts complex). Claude's own bucket is closer to the hand-label distribution and scored higher on gold (0.40 vs 0.28), but the difference is not significant at n = 25. Cost of the run: about $10.
+
 ## 6. The ideal case (not run here)
 
 The NLP-only scheme is a proxy. With enough compute, difficulty would be measured directly (`src/pdc/probe.py`):
