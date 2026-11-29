@@ -1,0 +1,70 @@
+{
+  "treatment": {
+    "n_rewritten": 100,
+    "acceptance_rate": 0.8,
+    "share_moved_up": 0.4875,
+    "share_moved_down": 0.0,
+    "rule_share_moved_up": 0.4,
+    "rule_share_moved_down": 0.0875,
+    "mean_llm_score_delta": 4.455,
+    "mean_heuristic_score_delta": 8.5725,
+    "mean_naturalness_original": 4.7125,
+    "mean_naturalness_rewrite": 3.6625,
+    "share_judged_less_natural": 0.9,
+    "mean_length_ratio": 1.3358818445403677,
+    "operator_counts": {
+      "text": 58,
+      "spatial": 39,
+      "binding": 26,
+      "count": 21,
+      "knowledge": 16
+    },
+    "transition_counts": {
+      "1": {
+        "0": 34,
+        "1": 41
+      },
+      "2": {
+        "0": 0,
+        "1": 5
+      }
+    }
+  },
+  "control": {
+    "n_rewritten": 100,
+    "acceptance_rate": 0.89,
+    "share_moved_up": 0.2247191011235955,
+    "share_moved_down": 0.0,
+    "rule_share_moved_up": 0.1348314606741573,
+    "rule_share_moved_down": 0.06741573033707865,
+    "mean_llm_score_delta": 0.7584269662921351,
+    "mean_heuristic_score_delta": 2.375280898876404,
+    "mean_naturalness_original": 4.730337078651686,
+    "mean_naturalness_rewrite": 3.651685393258427,
+    "share_judged_less_natural": 0.9101123595505618,
+    "mean_length_ratio": 1.3239184174810295,
+    "operator_counts": {
+      "control": 89
+    },
+    "transition_counts": {
+      "0": {
+        "0": 25,
+        "1": 0
+      },
+      "1": {
+        "0": 15,
+        "1": 44
+      },
+      "2": {
+        "0": 0,
+        "1": 5
+      }
+    }
+  },
+  "net_effect": {
+    "moved_up_vs_control": 0.2627808988764045,
+    "rule_moved_up_vs_control": 0.2651685393258427,
+    "llm_score_delta_vs_control": 3.696573033707865,
+    "heuristic_score_delta_vs_control": 6.197219101123595
+  }
+}

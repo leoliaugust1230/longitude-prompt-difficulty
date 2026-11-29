@@ -131,7 +131,7 @@ def efficacy(orig_pred: pd.DataFrame, aug_pred: pd.DataFrame, aug: pd.DataFrame)
     from .io import LABEL_TO_INT
 
     out: dict = {}
-    base = orig_pred.set_index("id")
+    base = orig_pred.drop_duplicates("id").set_index("id")  # the prompt set has one duplicate
     h_orig = featurize(aug[["id", "original_prompt"]].rename(columns={"original_prompt": "prompt"})
                        .drop_duplicates("id")).set_index("id")["h_score"]
     for arm in ("treatment", "control"):
@@ -142,6 +142,10 @@ def efficacy(orig_pred: pd.DataFrame, aug_pred: pd.DataFrame, aug: pd.DataFrame)
         acc["b0"] = acc["id"].map(base["llm_bucket"]).map(LABEL_TO_INT)
         acc["b1"] = acc["llm_bucket"].map(LABEL_TO_INT)
         acc["s0"] = acc["id"].map(base["llm_score"])
+        has_rule = "rule_bucket" in base and "llm_rule_bucket" in acc
+        if has_rule:  # rule-based baseline bucket, before and after
+            acc["r0"] = acc["id"].map(base["rule_bucket"]).map(LABEL_TO_INT)
+            acc["r1"] = acc["llm_rule_bucket"].map(LABEL_TO_INT)
         h_new = featurize(acc[["id", "prompt"]])["h_score"].values if len(acc) else []
         acc["h_delta"] = h_new - acc["id"].map(h_orig).values if len(acc) else []
         trans = pd.crosstab(acc["b0"], acc["b1"]).to_dict() if len(acc) else {}
@@ -150,6 +154,8 @@ def efficacy(orig_pred: pd.DataFrame, aug_pred: pd.DataFrame, aug: pd.DataFrame)
             "acceptance_rate": float(a["accepted"].fillna(False).astype(bool).mean()) if len(a) else None,
             "share_moved_up": float((acc["b1"] > acc["b0"]).mean()) if len(acc) else None,
             "share_moved_down": float((acc["b1"] < acc["b0"]).mean()) if len(acc) else None,
+            "rule_share_moved_up": float((acc["r1"] > acc["r0"]).mean()) if len(acc) and has_rule else None,
+            "rule_share_moved_down": float((acc["r1"] < acc["r0"]).mean()) if len(acc) and has_rule else None,
             "mean_llm_score_delta": float((acc["llm_score"] - acc["s0"]).mean()) if len(acc) else None,
             "mean_heuristic_score_delta": float(acc["h_delta"].mean()) if len(acc) else None,
             "mean_naturalness_original": float(acc["nat_original"].mean()) if len(acc) else None,
@@ -165,6 +171,8 @@ def efficacy(orig_pred: pd.DataFrame, aug_pred: pd.DataFrame, aug: pd.DataFrame)
     if t["share_moved_up"] is not None and c["share_moved_up"] is not None:
         out["net_effect"] = {
             "moved_up_vs_control": t["share_moved_up"] - c["share_moved_up"],
+            "rule_moved_up_vs_control": (t["rule_share_moved_up"] - c["rule_share_moved_up"]
+                                         if t["rule_share_moved_up"] is not None and c["rule_share_moved_up"] is not None else None),
             "llm_score_delta_vs_control": t["mean_llm_score_delta"] - c["mean_llm_score_delta"],
             "heuristic_score_delta_vs_control": t["mean_heuristic_score_delta"] - c["mean_heuristic_score_delta"],
         }
