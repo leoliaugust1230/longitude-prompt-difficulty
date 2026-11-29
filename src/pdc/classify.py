@@ -99,6 +99,14 @@ def aggregate_samples(raw: pd.DataFrame) -> pd.DataFrame:
     for pid, g in raw.groupby("id"):
         votes = Counter(b for b in g["llm_bucket"] if isinstance(b, str))
         first = g.sort_values("sample").iloc[0].to_dict()
+        ok = g[g["llm_bucket"].notna()]
+        if len(ok) > 1 and f"llm_{DIM_KEYS[0]}" in ok:  # metric scores: per-metric median over the valid samples, not sample 0 alone
+            med = {k: int(round(ok[f"llm_{k}"].astype(float).median())) for k in DIM_KEYS}
+            first.update({f"llm_{k}": v for k, v in med.items()},
+                         llm_complexity_total=complexity_total(med), llm_clarity_problem_total=clarity_problem_total(med),
+                         llm_rule_bucket=rubric_bucket(med), llm_score=composite_score(med))
+            cls = Counter(zip(ok["llm_clarity"], ok["llm_complexity"])).most_common(1)[0][0]
+            first["llm_clarity"], first["llm_complexity"] = cls
         if not votes:
             rows.append({**first, "llm_agreement": None, "llm_tie": False})
             continue

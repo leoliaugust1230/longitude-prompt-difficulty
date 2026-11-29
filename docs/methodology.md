@@ -1,6 +1,6 @@
 # Difficulty methodology (one-page write-up)
 
-*Zehan (Leo) Li, PhD. Draft for the Longitude Labs take-home. Bracketed items are filled in after the labelled run.*
+*Zehan (Leo) Li, PhD. Draft for the Longitude Labs take-home.*
 
 ## 1. Definition
 
@@ -45,10 +45,17 @@ Each metric is scored 0-3 with written anchors (`src/pdc/rubric.py`).
 
 ## 3. Ground truth and calibration
 
-- **Calibration set (12 prompts):** 3 hand-picked prompts per clarity × complexity cell, labelled by hand. Used only to fit the axis cut-offs (`pdc calibrate`: grid search on the LLM's metric scores, ties broken toward the starting values to limit overfitting on 12 items). The fitted cut-offs are then frozen.
-- **Gold set:** a separate set of hand-labelled prompts, disjoint from the calibration set (checked by code), used only for the blind evaluation with the frozen cut-offs.
-- Labels record the bucket (S / C / A) and, where given, the grid class, which allows per-axis scoring.
-- Labels stay out of the repository and out of the classifier prompt.
+- **Calibration set (13 prompts):** hand-labelled, used only to fit the axis cut-offs, which are then frozen. The plan was 3 prompts per clarity × complexity cell, but the pool did not contain enough clean examples of every cell, so the set is unbalanced: clear-simple 2, clear-complex 2, unclear-simple 4, unclear-complex 5. The fit (`pdc calibrate`, `src/pdc/calibrate.py`) is built to resist that:
+  1. each axis is fitted separately on its own label (clarity cut-offs on clarity, complexity on complexity), two parameters at a time;
+  2. the objective is balanced accuracy, so the larger cells do not dominate;
+  3. totals may move at most 3 points from the starting values;
+  4. ties keep the starting values;
+  5. a leave-one-out gate: the fitting procedure is re-run with each prompt held out, and fitted cut-offs are adopted only if they predict held-out prompts strictly better than the starting values.
+- **Gold set (25 prompts):** a separate hand-labelled set, disjoint from the calibration set (checked by code), used only for the blind evaluation with the frozen cut-offs.
+- Labels record the bucket (S / C / A) and the grid class ("clear simple", ...), which allows per-axis scoring.
+- Labelled prompts are classified with 3 samples; the bucket is the majority vote and each metric score is the median over the samples.
+- Labels and prompt text stay out of the repository and out of the classifier prompt; only aggregate metrics are committed.
+- **This is a pilot.** With 13 calibration and 25 gold prompts, every figure carries a wide 95% bootstrap interval, and the Aspirational bucket in the gold set has very few examples.
 
 ## 4. Automation
 

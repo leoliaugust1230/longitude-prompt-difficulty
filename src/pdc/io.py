@@ -68,14 +68,17 @@ def load_labels(path: str | Path, label_col: str | None = None) -> pd.DataFrame:
         label_col = next((c for c in df.columns if any(w in str(c).lower() for w in ("label", "difficulty", "bucket"))), None)
     if label_col is None:
         raise ValueError(f"No label column found in {path}; columns are {list(df.columns)}")
-    if "id" in cols:
+    # Prefer the prompt text: sheet IDs such as "P0859" are row numbers, not the text-hash ID used here.
+    text_col = cols.get("prompt") or cols.get("prompt text")
+    if text_col is not None:
+        ids = df[text_col].astype(str).map(prompt_id)
+    elif "id" in cols:
         ids = df[cols["id"]].astype(str)
     else:
-        text_col = cols.get("prompt") or cols.get("prompt text")
-        if text_col is None:
-            raise ValueError("Labels file needs an 'id' or 'prompt' column")
-        ids = df[text_col].astype(str).map(prompt_id)
+        raise ValueError("Labels file needs an 'id' or 'prompt' column")
     out = pd.DataFrame({"id": ids, "label": df[label_col].map(normalize_label)})
+    if "id" in cols and text_col is not None:
+        out["source_id"] = df[cols["id"]].astype(str)
     reason_col = next((cols[c] for c in ("main reason", "main reason (optional)", "reason", "grid", "class") if c in cols), None)
     if reason_col is None:
         reason_col = next((c for c in df.columns if str(c).lower().startswith("main reason")), None)

@@ -41,7 +41,7 @@ make sample                     # 50-prompt stratified annotation sheet
 export ANTHROPIC_API_KEY=...
 make classify                   # all prompts, 3 self-consistency samples each
 # put labels in data/labels/ (see data/labels/README.md)
-make calibrate                  # fit axis cut-offs on the 12 calibration prompts, then freeze
+make calibrate                  # fit axis cut-offs on the 13 calibration prompts (robust to unbalanced cells), then freeze
 make evaluate                   # blind on the gold set: confusion matrix, precision/recall, kappa, CIs
 make augment                    # Part 5: harder rewrites + efficacy
 ```

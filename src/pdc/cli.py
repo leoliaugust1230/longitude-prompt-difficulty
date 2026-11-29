@@ -149,8 +149,10 @@ def cmd_calibrate(cfg, args):
     if "llm_constraints" not in merged or merged["llm_constraints"].isna().all():
         sys.exit("Calibration needs LLM metric scores: set ANTHROPIC_API_KEY so the calibration prompts can be classified.")
     t, report = fit(merged)
-    save(t, report, out_dir("calibration") / "thresholds.json")
-    print(json.dumps(report, indent=2))
+    d = out_dir("calibration")
+    save(t, report, d / "thresholds.json")
+    merged.to_csv(d / "calibration_predictions.csv", index=False)  # gitignored: contains prompt text
+    print((d / "calibration_report.md").read_text())
 
 
 def cmd_evaluate(cfg, args):
@@ -231,7 +233,8 @@ def main(argv=None):
     for name in ("classify", "calibrate", "evaluate", "augment"):
         p = sub.add_parser(name)
         p.add_argument("--prompt-version", default="classifier_v1")
-        p.add_argument("--n-samples", type=int, default=1, help="Self-consistency samples per prompt")
+        p.add_argument("--n-samples", type=int, default=3 if name in ("calibrate", "evaluate") else 1,
+                       help="Self-consistency samples per prompt (3 by default on labelled prompts)")
         p.add_argument("--workers", type=int, default=8)
         if name == "classify":
             p.add_argument("--limit", type=int, default=0)
