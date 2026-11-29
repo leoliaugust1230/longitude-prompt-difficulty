@@ -65,7 +65,46 @@ Each metric is scored 0-3 with written anchors (`src/pdc/rubric.py`).
 
 On the gold set: a 3×3 confusion matrix, precision and recall per bucket, accuracy and Cohen's kappa with 95% bootstrap intervals (the gold set is small), reported for the LLM's own bucket, the default-rule bucket and the calibrated-rule bucket; plus clarity and complexity agreement where the grid class was recorded.
 
-[Results from `outputs/eval/report.md`.]
+### Pilot results (2026-11-29)
+
+**Calibration (13 prompts, 3 votes each).** Matches out of 13 with the hand labels:
+
+| | S/C/A (3 class) | grid (4 cells) | clarity | complexity |
+|---|---|---|---|---|
+| starting cut-offs | 6 | 3 | 6 | 7 |
+| frozen cut-offs | 5 | 4 | 6 | 9 |
+
+- Clarity: the refit scored 0.64 balanced accuracy in-sample but 0.46 under leave-one-out, below the starting 0.54, so the starting cut-offs were kept.
+- Complexity: the refit raised held-out balanced accuracy from 0.50 to 0.61, so it was adopted: complex if the total is ≥ 10 (was 7); a single metric at 3 no longer makes a prompt complex on its own.
+- The 3-class score fell by one prompt while the grid rose by one, because clear-complex and unclear-simple both map to Challenging: a prompt can sit in a wrong cell and still get the right bucket.
+
+**Blind gold evaluation (25 prompts, 3 votes each, frozen cut-offs).** Gold labels: Standard 7, Challenging 16, Aspirational 2.
+
+| predictor | accuracy (95% CI) | kappa | within one bucket |
+|---|---|---|---|
+| LLM's own bucket | 0.40 (0.20-0.60) | -0.04 | 0.92 |
+| rule, starting cut-offs | 0.36 (0.16-0.56) | -0.07 | 0.92 |
+| rule, frozen cut-offs | 0.24 (0.08-0.40) | -0.16 | 0.92 |
+| keyword baseline (no LLM) | 0.36 (0.16-0.56) | -0.22 | 0.92 |
+
+Confusion matrix for the LLM's own bucket (rows = hand label, columns = prediction):
+
+| hand \ predicted | Standard | Challenging | Aspirational |
+|---|---|---|---|
+| Standard | 0 | 5 | 2 |
+| Challenging | 1 | 9 | 6 |
+| Aspirational | 0 | 1 | 1 |
+
+Precision / recall: Standard 0.00 / 0.00, Challenging 0.60 / 0.56, Aspirational 0.11 / 0.50. Full tables for every predictor, with intervals, are in `outputs/eval/report.md`.
+
+Per axis on gold: clarity 0.44 (LLM) / 0.48 (frozen), complexity 0.40 (LLM) / 0.60 (frozen, kappa 0.26). Calibration helped complexity on unseen prompts; clarity stays at chance.
+
+**Reading.** Agreement with the hand labels is at chance (kappa ≈ 0), so these numbers do not support using the classifier as-is. The diagnosis points at the clarity axis, not at the cut-offs:
+- The annotator's "unclear" prompts are short (median 60 words against 110 for "clear"), and 9 of 13 of them were scored clear by the model. The annotator reads a short, under-specified prompt as unclear; the rubric's clarity metrics (ambiguity, conflicts, missing content, language, scope) mostly look for defects in what is written, so a short clean prompt scores clear.
+- Prompt length correlates negatively with the hand label (Spearman -0.36), so "more requirements = harder" is not how the labels were drawn.
+- The model never predicts Standard and over-predicts Aspirational, while its three votes agree 93% of the time: the error is systematic, not noise.
+
+**Next step.** Redefine clarity to include under-specification (what the image model must decide on its own), re-run calibration, and only then classify the full set. With 25 gold prompts and 2 Aspirational examples, all figures remain a pilot.
 
 ## 6. The ideal case (not run here)
 
