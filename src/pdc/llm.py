@@ -46,7 +46,7 @@ class LLMClient:
 
         self.cfg = cfg
         self.run_name = run_name
-        self.client = anthropic.Anthropic(max_retries=cfg.max_retries)
+        self.client = anthropic.Anthropic(api_key=api_key(), max_retries=cfg.max_retries)
         self.log_path = Path(cfg.log_dir) / f"{run_name}.jsonl"
         self.cache_dir = Path(cfg.log_dir) / "cache"
         self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -102,5 +102,13 @@ class LLMClient:
         return LLMResult(data, text, usage, latency, resp.model, resp.stop_reason, cached=False)
 
 
+KEY_VARS = ("LONGITUDE_API_KEY", "ANTHROPIC_API_KEY")  # first non-empty wins
+
+
+def api_key() -> str | None:
+    """API key from LONGITUDE_API_KEY, falling back to ANTHROPIC_API_KEY. Never logged."""
+    return next((os.environ[v] for v in KEY_VARS if os.environ.get(v)), None)
+
+
 def api_available() -> bool:
-    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+    return bool(api_key() or os.environ.get("ANTHROPIC_AUTH_TOKEN"))

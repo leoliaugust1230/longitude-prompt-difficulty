@@ -16,6 +16,15 @@ from .llm import LLMConfig, api_available
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def default_labels(stem: str) -> str:
+    """data/labels/<stem>.csv, or .xlsx if only that exists."""
+    base = ROOT / "data" / "labels"
+    for ext in (".csv", ".xlsx"):
+        if (base / f"{stem}{ext}").exists():
+            return str(base / f"{stem}{ext}")
+    return str(base / f"{stem}.csv")
+
+
 def load_config(path: str | None) -> dict:
     p = Path(path) if path else ROOT / "config.yaml"
     return yaml.safe_load(p.read_text()) if p.exists() else {}
@@ -38,7 +47,7 @@ def out_dir(*parts: str) -> Path:
 
 def _require_api(offline: bool) -> None:
     if not offline and not api_available():
-        sys.exit("No ANTHROPIC_API_KEY set. Export one, or pass --offline to use the heuristic baseline only.")
+        sys.exit("No API key set. Export LONGITUDE_API_KEY (or ANTHROPIC_API_KEY), or pass --offline to use the heuristic baseline only.")
 
 
 def cmd_features(cfg, args):
@@ -82,13 +91,29 @@ def cmd_classify(cfg, args):
         raw, agg = _classify(df[~df["is_duplicate"]], cfg, args, run_name=f"classify_{args.prompt_version}")
         raw.to_csv(d / "classifications_raw.csv", index=False)
         res = df.merge(agg, on="id", how="left")
-        res["final_bucket"] = res["llm_bucket"]
+        res = _apply_frozen(res)
+        res["final_bucket"] = res["rule_bucket"]  # rule-based baseline; Claude's own bucket kept alongside
         res["label_source"] = "llm"
     res.to_csv(d / "classifications.csv", index=False)
-    res[["row", "id", "prompt", "final_bucket"]].rename(columns={"final_bucket": "difficulty"}).to_excel(
-        d / "Take_Home_Prompts_classified.xlsx", index=False)
+    cols = {"row": "row", "id": "id", "prompt": "prompt", "final_bucket": "difficulty"}
+    if "rule_bucket" in res:
+        cols = {"row": "row", "id": "id", "prompt": "prompt", "rule_bucket": "rule_bucket (baseline)",
+                "llm_bucket": "claude_bucket", "llm_agreement": "claude_vote_agreement"}
+    res[list(cols)].rename(columns=cols).to_excel(d / "Take_Home_Prompts_classified.xlsx", index=False)
     print(f"Wrote {len(res)} classifications to {d}")
     print(res["final_bucket"].value_counts().to_string())
+
+
+def _apply_frozen(res: pd.DataFrame) -> pd.DataFrame:
+    """Rule bucket from the metric scores with the frozen cut-offs (starting cut-offs if none are saved)."""
+    from .calibrate import load as load_thresholds
+    from .rubric import DEFAULT_THRESHOLDS, DIM_KEYS, rubric_bucket
+
+    t = load_thresholds(ROOT / "outputs" / "calibration" / "thresholds.json") or DEFAULT_THRESHOLDS
+    ok = res[f"llm_{DIM_KEYS[0]}"].notna()
+    sc = res.loc[ok, [f"llm_{k}" for k in DIM_KEYS]].astype(int).rename(columns=lambda c: c[4:]).to_dict("records")
+    res.loc[ok, "rule_bucket"] = [rubric_bucket(s, t) for s in sc]
+    return res
 
 
 def contamination_check(labels: pd.DataFrame, prompts_text: str) -> list[str]:
@@ -141,21 +166,23 @@ def cmd_calibrate(cfg, args):
     from .calibrate import fit, save
 
     merged = _labelled_predictions(cfg, args, args.labels, "calibration")
-    gold = ROOT / cfg["data"].get("labels", "data/labels/manual_labels.csv")
+    gold = Path(default_labels("manual_labels"))
     if gold.exists():
         overlap = set(merged["id"]) & set(load_labels(gold)["id"])
         if overlap:
             sys.exit(f"{len(overlap)} calibration prompts are also in the gold set; they must be disjoint.")
     if "llm_constraints" not in merged or merged["llm_constraints"].isna().all():
-        sys.exit("Calibration needs LLM metric scores: set ANTHROPIC_API_KEY so the calibration prompts can be classified.")
+        sys.exit("Calibration needs LLM metric scores: set LONGITUDE_API_KEY (or ANTHROPIC_API_KEY) so the calibration prompts can be classified.")
     t, report = fit(merged)
-    save(t, report, out_dir("calibration") / "thresholds.json")
-    print(json.dumps(report, indent=2))
+    d = out_dir("calibration")
+    save(t, report, d / "thresholds.json")
+    merged.to_csv(d / "calibration_predictions.csv", index=False)  # gitignored: contains prompt text
+    print((d / "calibration_report.md").read_text())
 
 
 def cmd_evaluate(cfg, args):
     from .calibrate import load as load_thresholds
-    from .evaluate import axis_report, dump_json, evaluate, signal_correlations, to_markdown
+    from .evaluate import axis_report, compare, compare_markdown, dump_json, evaluate, signal_correlations, to_markdown
     from .rubric import DIM_KEYS, prompt_class, rubric_bucket
 
     merged = _labelled_predictions(cfg, args, args.labels, "gold")
@@ -174,16 +201,88 @@ def cmd_evaluate(cfg, args):
     corr = signal_correlations(merged, ["llm_score", "llm_complexity_total", "llm_clarity_problem_total",
                                         "llm_n_requirements", "output_tokens", "latency_s", "h_score", "n_words",
                                         "llm_agreement"])
+    base = "llm_calibrated_bucket" if "llm_calibrated_bucket" in merged else "llm_rule_bucket"
+    cmp = compare(merged, base, "llm_bucket", n_boot=args.n_boot) if {base, "llm_bucket"} <= set(merged) else None
     d = out_dir("eval")
-    dump_json({"results": results, "axes": axes, "correlations": corr,
+    dump_json({"comparison": cmp, "results": results, "axes": axes, "correlations": corr,
                "thresholds": None if t is None else t.__dict__}, d / "metrics.json")
     report = to_markdown(results, corr)
+    if cmp:
+        head, rest = report.split("\n", 1)
+        report = head + "\n\n" + compare_markdown(cmp) + rest
     if axes:
         report += "\n## Per-axis agreement (where the grid class was recorded)\n\n| prediction | axis | n | accuracy | kappa |\n|---|---|---|---|---|\n"
         report += "\n".join(f"| {a['pred']} | {a['axis']} | {a['n']} | {a['accuracy']:.2f} | {a['kappa']:.2f} |" for a in axes) + "\n"
     (d / "report.md").write_text(report)
     merged.to_csv(d / "labelled_predictions.csv", index=False)
     print(report)
+
+
+def cmd_prompts(cfg, args):
+    """Write the exact classification prompts (system, user template, output schema, settings) to Markdown."""
+    from .classify import CLASSIFY_SCHEMA, load_system_prompt, user_message
+    from .rubric import DEFAULT_THRESHOLDS
+
+    c = llm_cfg(cfg, args)
+    fence = "~~~~"
+    doc = f"""# Classification prompts and commands
+
+Generated by `pdc prompts` from the code that runs the classifier, so it is exactly what is sent to Claude.
+Re-generate after any change to `prompts/{args.prompt_version}.md` or `src/pdc/rubric.py`.
+
+## Settings
+
+| setting | value |
+|---|---|
+| model | `{c.model}` |
+| effort | `{c.effort}` |
+| max_tokens | {c.max_tokens} |
+| output | structured JSON (`output_config.format`, schema below) |
+| system prompt caching | `cache_control: ephemeral` on the system block |
+| refusal fallback | server-side `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`) |
+| votes per prompt | 1 on the full set; 3 on labelled prompts (`--n-samples`) |
+| aggregation | per-metric median over votes; Claude's bucket by majority vote, ties to the harder bucket |
+| rule cut-offs (starting) | `{DEFAULT_THRESHOLDS}`; frozen values in `outputs/calibration/thresholds.json` |
+
+Two predictions are produced per prompt:
+- **rule bucket (baseline):** the 2x2 rule applied to Claude's metric scores with the frozen cut-offs (`rubric_bucket`);
+- **Claude's bucket:** the `bucket` field Claude returns, which may depart from the rule with a stated reason.
+
+## Commands
+
+```bash
+make build                                   # Docker image
+export LONGITUDE_API_KEY=...                 # or ANTHROPIC_API_KEY; never committed
+# labels (gitignored): data/labels/calibration_labels.xlsx, data/labels/manual_labels.xlsx
+make calibrate                               # classify the calibration prompts (3 votes), fit + freeze cut-offs
+make evaluate                                # blind gold evaluation: rule baseline vs Claude, 3x3, P/R, kappa, CIs
+make classify                                # all 1,025 prompts, 1 vote: rule bucket + Claude bucket per prompt
+make prompts                                 # regenerate this file
+```
+
+Without Docker: `pip install -e .[dev]` then `python -m pdc calibrate|evaluate|classify|prompts`.
+
+## System prompt
+
+{fence}text
+{load_system_prompt(args.prompt_version)}
+{fence}
+
+## User message (one per prompt)
+
+{fence}text
+{user_message("<the prompt text>")}
+{fence}
+
+## Output schema
+
+{fence}json
+{json.dumps(CLASSIFY_SCHEMA, indent=2)}
+{fence}
+"""
+    out = Path(args.out)
+    out.write_text(doc)
+    print(f"Wrote {out}")
 
 
 def cmd_augment(cfg, args):
@@ -224,6 +323,10 @@ def main(argv=None):
 
     sub.add_parser("features", help="LLM-free features and heuristic baseline buckets")
 
+    pr = sub.add_parser("prompts", help="Write the exact classification prompts and commands to Markdown")
+    pr.add_argument("--prompt-version", default="classifier_v1")
+    pr.add_argument("--out", default=str(ROOT / "docs" / "classification_prompts.md"))
+
     s = sub.add_parser("sample", help="Draw a stratified sample and write an annotation sheet")
     s.add_argument("--n", type=int, default=50)
     s.add_argument("--seed", type=int, default=13)
@@ -231,15 +334,16 @@ def main(argv=None):
     for name in ("classify", "calibrate", "evaluate", "augment"):
         p = sub.add_parser(name)
         p.add_argument("--prompt-version", default="classifier_v1")
-        p.add_argument("--n-samples", type=int, default=1, help="Self-consistency samples per prompt")
+        p.add_argument("--n-samples", type=int, default=3 if name in ("calibrate", "evaluate") else 1,
+                       help="Self-consistency samples per prompt (3 by default on labelled prompts)")
         p.add_argument("--workers", type=int, default=8)
         if name == "classify":
             p.add_argument("--limit", type=int, default=0)
             p.add_argument("--offline", action="store_true", help="Heuristic baseline only, no API calls")
         if name == "calibrate":
-            p.add_argument("--labels", default=str(ROOT / "data" / "labels" / "calibration_labels.csv"))
+            p.add_argument("--labels", default=default_labels("calibration_labels"))
         if name == "evaluate":
-            p.add_argument("--labels", default=str(ROOT / "data" / "labels" / "manual_labels.csv"))
+            p.add_argument("--labels", default=default_labels("manual_labels"))
             p.add_argument("--n-boot", type=int, default=2000)
         if name == "augment":
             p.add_argument("--n", type=int, default=100)
@@ -251,7 +355,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
     {"features": cmd_features, "sample": cmd_sample, "classify": cmd_classify, "calibrate": cmd_calibrate,
-     "evaluate": cmd_evaluate, "augment": cmd_augment}[args.cmd](cfg, args)
+     "evaluate": cmd_evaluate, "augment": cmd_augment, "prompts": cmd_prompts}[args.cmd](cfg, args)
 
 
 if __name__ == "__main__":

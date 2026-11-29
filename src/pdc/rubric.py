@@ -84,6 +84,13 @@ CLARITY = (
            ("Clear scope throughout.", "One loose reference that is easy to resolve.",
             "Scattered or nested instructions where scope is unclear in places.",
             "Instructions are tangled; it is unclear what applies to what.")),
+    Metric("underspecification", "clarity", "Under-specification",
+           "How much of the image must the model decide on its own because the prompt does not say "
+           "(what the subject looks like, setting, composition, style, the content of any text)?",
+           ("The image is pinned down; little is left to the model.",
+            "Some secondary choices (background, style) are left open.",
+            "Key choices about the main subject, setting or layout are left to the model.",
+            "Only a topic or purpose is given; almost everything about the image is left to the model.")),
 )
 
 METRICS = COMPLEXITY + CLARITY

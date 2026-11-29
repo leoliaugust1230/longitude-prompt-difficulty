@@ -1,0 +1,64 @@
+{
+  "n": 13,
+  "default_thresholds": {
+    "complex_total": 7,
+    "complex_single": 3,
+    "unclear_total": 4,
+    "unclear_single": 2
+  },
+  "axes": {
+    "clarity": {
+      "n": 13,
+      "class_counts": {
+        "clear": 4,
+        "unclear": 9
+      },
+      "fitted": {
+        "unclear_total": 3,
+        "unclear_single": 2
+      },
+      "balanced_accuracy_default": 0.5833333333333333,
+      "balanced_accuracy_fitted_in_sample": 0.6944444444444444,
+      "balanced_accuracy_fitted_loo": 0.5694444444444444,
+      "accuracy_default": 0.6153846153846154,
+      "accuracy_fitted_loo": 0.6923076923076923,
+      "decision": "kept starting values (fitted cut-offs did not beat them on held-out prompts)"
+    },
+    "complexity": {
+      "n": 13,
+      "class_counts": {
+        "complex": 7,
+        "simple": 6
+      },
+      "fitted": {
+        "complex_total": 9,
+        "complex_single": 4
+      },
+      "balanced_accuracy_default": 0.5,
+      "balanced_accuracy_fitted_in_sample": 0.6071428571428572,
+      "balanced_accuracy_fitted_loo": 0.44047619047619047,
+      "accuracy_default": 0.5384615384615384,
+      "accuracy_fitted_loo": 0.46153846153846156,
+      "decision": "kept starting values (fitted cut-offs did not beat them on held-out prompts)"
+    }
+  },
+  "cells": {
+    "clear complex": 2,
+    "clear simple": 2,
+    "unclear complex": 5,
+    "unclear simple": 4
+  },
+  "bucket_counts": {
+    "Challenging": 6,
+    "Aspirational": 5,
+    "Standard": 2
+  },
+  "thresholds": {
+    "complex_total": 7,
+    "complex_single": 3,
+    "unclear_total": 4,
+    "unclear_single": 2
+  },
+  "bucket_accuracy_default": 0.5384615384615384,
+  "bucket_accuracy": 0.5384615384615384
+}

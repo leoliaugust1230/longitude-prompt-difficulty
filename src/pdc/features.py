@@ -96,6 +96,7 @@ def heuristic_scores(f: dict[str, float]) -> dict[str, int]:
         "completeness": _clip(2 * (f["n_missing_cues"] > 0 and f["n_numbers"] == 0 and f["n_quotes"] == 0)),
         "language": _clip(f["n_lang_errors"] / 2),
         "structure": _clip((f["words_per_sentence"] - 25) / 12),
+        "underspecification": int(f["n_words"] < 15),  # crude: a very short prompt leaves more open (LLM does the real work)
     }
     return {k: s[k] for k in DIM_KEYS}
 

@@ -71,3 +71,15 @@ def test_efficacy_net_effect():
     assert eff["net_effect"]["llm_score_delta_vs_control"] > 0
     assert eff["treatment"]["operator_counts"]["text"] == 2
 
+
+
+def test_api_key_prefers_longitude_var(monkeypatch):
+    from pdc import llm
+    monkeypatch.setenv("LONGITUDE_API_KEY", "a")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "b")
+    assert llm.api_key() == "a"
+    monkeypatch.setenv("LONGITUDE_API_KEY", "")
+    assert llm.api_key() == "b"
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    assert llm.api_key() is None and not llm.api_available()

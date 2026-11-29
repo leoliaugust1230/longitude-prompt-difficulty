@@ -57,3 +57,22 @@ def test_axis_report():
     rep = {(r["pred"], r["axis"]): r for r in axis_report(df)}
     assert rep[("llm_clarity", "clarity")]["accuracy"] == 2 / 3
     assert rep[("llm_complexity", "complexity")]["accuracy"] == 1
+
+
+def test_fit_unbalanced_keeps_defaults_when_loo_does_not_improve():
+    # One odd prompt should not move the cut-offs: a single "complex" at total 5 among clear simple prompts.
+    rows = [_row("Standard", "clear", "simple", constraints=1) for _ in range(4)]
+    rows += [_row("Challenging", "clear", "complex", constraints=2, text=2, layout=1)]
+    rows += [_row("Aspirational", "unclear", "complex", text=3, ambiguity=2) for _ in range(5)]
+    t, rep = fit(pd.DataFrame(rows))
+    assert rep["cells"]["clear simple"] == 4 and rep["axes"]["complexity"]["n"] == 10
+    assert t.complex_total == DEFAULT_THRESHOLDS.complex_total
+
+
+def test_load_labels_uses_prompt_text_for_id(tmp_path):
+    from pdc.io import prompt_id
+    f = tmp_path / "l.csv"
+    pd.DataFrame({"id": ["P0001"], "prompt": ["a cat"], "Leo label (S/C/A)": ["S"],
+                  "Main reason (optional)": ["clear simple"]}).to_csv(f, index=False)
+    lab = load_labels(f)
+    assert lab["id"][0] == prompt_id("a cat") and lab["source_id"][0] == "P0001"

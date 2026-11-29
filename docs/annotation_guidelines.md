@@ -6,7 +6,7 @@ Use these when filling in `outputs/annotation/annotation_sheet.xlsx`.
 
 1. Read the prompt for intent, then list its separate, checkable requirements.
 2. Score the six **complexity** metrics 0-3 (how much is asked).
-3. Score the five **clarity** metrics 0-3 (how serious each problem is).
+3. Score the six **clarity** metrics 0-3 (how serious each problem is).
 4. Decide the axes: complex if the complexity sum is ≥ 7 or any metric is 3; unclear if the clarity sum is ≥ 4 or any metric is ≥ 2.
 5. Map to the bucket: clear + simple = Standard, clear + complex or unclear + simple = Challenging, unclear + complex = Aspirational.
 6. Override only when the rule clearly misjudges the prompt, and note why. Record confidence 1-3.

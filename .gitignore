@@ -18,4 +18,9 @@ outputs/*
 outputs/eval/*
 !outputs/eval/report.md
 !outputs/eval/metrics.json
+# Calibration: aggregate cut-offs and report only (predictions with prompt text stay local)
+!outputs/calibration/
+outputs/calibration/*
+!outputs/calibration/thresholds.json
+!outputs/calibration/calibration_report.md
 llm_logs/*.jsonl
