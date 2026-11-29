@@ -60,7 +60,7 @@ Each metric is scored 0-3 with written anchors (`src/pdc/rubric.py`).
 
 ## 4. Automation
 
-`claude-opus-5-5` receives the metric definitions, lists the prompt's checkable requirements, scores each metric, decides clarity and complexity, and returns the bucket as structured JSON. Each prompt is run three times and the majority wins. A keyword-count baseline (`src/pdc/features.py`) scores the same metrics without an LLM, for comparison. Every API call is logged.
+`claude-opus-5-5` receives the metric definitions, lists the prompt's checkable requirements, scores each metric, decides clarity and complexity, and returns the bucket as structured JSON. Two predictions are kept for every prompt: the **rule bucket** (the 2x2 rule applied to Claude's metric scores with the frozen cut-offs), which is the baseline, and **Claude's own bucket** (which may depart from the rule with a stated reason). Labelled prompts are run three times (median scores, majority bucket); the full set is run once. The exact prompts and commands are in [classification_prompts.md](classification_prompts.md). A keyword-count baseline (`src/pdc/features.py`) scores the same metrics without an LLM, for comparison. Every API call is logged.
 
 ## 5. Accuracy
 
