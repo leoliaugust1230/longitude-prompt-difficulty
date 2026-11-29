@@ -1,10 +1,10 @@
 # Text-to-image prompt difficulty classification
 
-Longitude Labs take-home exercise. Sorts 1,025 text-to-image prompts into **Standard / Challenging / Aspirational** by how hard they are for an image model to fulfil, measures the classifier against hand labels, and systematically makes prompts harder without making them contrived.
+Longitude Labs take-home exercise. Sorts 1,025 (actual number of prompts in the sheet) text-to-image prompts into **Standard / Challenging / Aspirational** by how hard they are for an image model to fulfill, measures the classifier against hand labels, and systematically makes prompts harder without making them contrived.
 
 > Submitted for the Longitude Labs interview process. The prompt set itself is not included (see [data/raw/README.md](data/raw/README.md)).
 
-## Approach in one paragraph
+## Approach
 
 Difficulty is estimated from the prompt text alone along two axes: **complexity** (how much the prompt asks for: requirement count, text to render, entities, quantities, layout, specialised content) and **clarity** (ambiguity, internal consistency, missing information, language quality, organisation, under-specification). Each metric is scored 0-3; clear + simple is Standard, clear + complex or unclear + simple is Challenging, and unclear + complex is Aspirational. Claude scores every metric; two buckets are reported per prompt: the **rule bucket** (the 2x2 rule on Claude's scores, cut-offs fitted on a 13-prompt calibration set and frozen) as the baseline, and **Claude's own bucket**. Both are scored against a 25-prompt hand-labelled gold set with a confusion matrix, per-bucket precision/recall, kappa and bootstrap CIs. Pilot results, including what did not work, are in the methodology. See [docs/methodology.md](docs/methodology.md).
 
