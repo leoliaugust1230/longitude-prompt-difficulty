@@ -84,3 +84,13 @@ def test_contamination_check():
     assert contamination_check(labels, "...Create a poster for a lemonade stand with three kids and a dog...") == ["x"]
     assert contamination_check(labels, "unrelated") == []
 
+
+
+def test_compare_paired():
+    from pdc.evaluate import compare
+    df = pd.DataFrame({"label": ["Standard", "Challenging", "Aspirational", "Challenging"],
+                       "base": ["Standard", "Standard", "Standard", "Standard"],
+                       "other": ["Standard", "Challenging", "Aspirational", "Standard"]})
+    c = compare(df, "base", "other", n_boot=50)
+    assert c["baseline_accuracy"] == 0.25 and c["other_accuracy"] == 0.75
+    assert c["only_other_right"] == 2 and c["only_baseline_right"] == 0

@@ -1,5 +1,15 @@
 # Classifier accuracy vs manual labels
 
+## Baseline vs Claude: `llm_calibrated_bucket` (rule-based baseline) vs `llm_bucket` (Claude's own bucket), n = 25
+
+| | baseline (rule) | Claude | difference (95% paired bootstrap CI) |
+|---|---|---|---|
+| accuracy | 0.28 | 0.40 | +0.12 (-0.04 to +0.28) |
+| Cohen's kappa | -0.11 | -0.04 | +0.06 (-0.07 to +0.20) |
+
+Prompts only the baseline gets right: 1; only Claude gets right: 4.
+
+
 ## `llm_bucket`  (n = 25)
 
 Accuracy **0.40** (95% CI 0.20-0.60), macro-F1 0.38, Cohen's kappa -0.04, linear-weighted kappa 0.00, within one bucket 0.92.

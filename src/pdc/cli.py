@@ -82,13 +82,29 @@ def cmd_classify(cfg, args):
         raw, agg = _classify(df[~df["is_duplicate"]], cfg, args, run_name=f"classify_{args.prompt_version}")
         raw.to_csv(d / "classifications_raw.csv", index=False)
         res = df.merge(agg, on="id", how="left")
-        res["final_bucket"] = res["llm_bucket"]
+        res = _apply_frozen(res)
+        res["final_bucket"] = res["rule_bucket"]  # rule-based baseline; Claude's own bucket kept alongside
         res["label_source"] = "llm"
     res.to_csv(d / "classifications.csv", index=False)
-    res[["row", "id", "prompt", "final_bucket"]].rename(columns={"final_bucket": "difficulty"}).to_excel(
-        d / "Take_Home_Prompts_classified.xlsx", index=False)
+    cols = {"row": "row", "id": "id", "prompt": "prompt", "final_bucket": "difficulty"}
+    if "rule_bucket" in res:
+        cols = {"row": "row", "id": "id", "prompt": "prompt", "rule_bucket": "rule_bucket (baseline)",
+                "llm_bucket": "claude_bucket", "llm_agreement": "claude_vote_agreement"}
+    res[list(cols)].rename(columns=cols).to_excel(d / "Take_Home_Prompts_classified.xlsx", index=False)
     print(f"Wrote {len(res)} classifications to {d}")
     print(res["final_bucket"].value_counts().to_string())
+
+
+def _apply_frozen(res: pd.DataFrame) -> pd.DataFrame:
+    """Rule bucket from the metric scores with the frozen cut-offs (starting cut-offs if none are saved)."""
+    from .calibrate import load as load_thresholds
+    from .rubric import DEFAULT_THRESHOLDS, DIM_KEYS, rubric_bucket
+
+    t = load_thresholds(ROOT / "outputs" / "calibration" / "thresholds.json") or DEFAULT_THRESHOLDS
+    ok = res[f"llm_{DIM_KEYS[0]}"].notna()
+    sc = res.loc[ok, [f"llm_{k}" for k in DIM_KEYS]].astype(int).rename(columns=lambda c: c[4:]).to_dict("records")
+    res.loc[ok, "rule_bucket"] = [rubric_bucket(s, t) for s in sc]
+    return res
 
 
 def contamination_check(labels: pd.DataFrame, prompts_text: str) -> list[str]:
@@ -157,7 +173,7 @@ def cmd_calibrate(cfg, args):
 
 def cmd_evaluate(cfg, args):
     from .calibrate import load as load_thresholds
-    from .evaluate import axis_report, dump_json, evaluate, signal_correlations, to_markdown
+    from .evaluate import axis_report, compare, compare_markdown, dump_json, evaluate, signal_correlations, to_markdown
     from .rubric import DIM_KEYS, prompt_class, rubric_bucket
 
     merged = _labelled_predictions(cfg, args, args.labels, "gold")
@@ -176,10 +192,15 @@ def cmd_evaluate(cfg, args):
     corr = signal_correlations(merged, ["llm_score", "llm_complexity_total", "llm_clarity_problem_total",
                                         "llm_n_requirements", "output_tokens", "latency_s", "h_score", "n_words",
                                         "llm_agreement"])
+    base = "llm_calibrated_bucket" if "llm_calibrated_bucket" in merged else "llm_rule_bucket"
+    cmp = compare(merged, base, "llm_bucket", n_boot=args.n_boot) if {base, "llm_bucket"} <= set(merged) else None
     d = out_dir("eval")
-    dump_json({"results": results, "axes": axes, "correlations": corr,
+    dump_json({"comparison": cmp, "results": results, "axes": axes, "correlations": corr,
                "thresholds": None if t is None else t.__dict__}, d / "metrics.json")
     report = to_markdown(results, corr)
+    if cmp:
+        head, rest = report.split("\n", 1)
+        report = head + "\n\n" + compare_markdown(cmp) + rest
     if axes:
         report += "\n## Per-axis agreement (where the grid class was recorded)\n\n| prediction | axis | n | accuracy | kappa |\n|---|---|---|---|---|\n"
         report += "\n".join(f"| {a['pred']} | {a['axis']} | {a['n']} | {a['accuracy']:.2f} | {a['kappa']:.2f} |" for a in axes) + "\n"

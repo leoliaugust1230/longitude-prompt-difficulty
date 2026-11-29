@@ -177,3 +177,35 @@ def axis_report(merged: pd.DataFrame) -> list[dict]:
             out.append({"pred": pc, "axis": axis, "n": int(n), "accuracy": float(po),
                         "kappa": float((po - pe) / (1 - pe)) if pe < 1 else float("nan"), "confusion": m.tolist()})
     return out
+
+
+def compare(merged: pd.DataFrame, baseline: str, other: str, n_boot: int = 2000, seed: int = 0) -> dict:
+    """Paired comparison of two predictors on the same labelled prompts (``other`` minus ``baseline``)."""
+    sub = merged.dropna(subset=["label", baseline, other])
+    y, a, b = (np.array(sub[c]) for c in ("label", baseline, other))
+    rng = np.random.default_rng(seed)
+    diffs = {"accuracy": [], "kappa": []}
+    for _ in range(n_boot):
+        i = rng.integers(0, len(y), len(y))
+        sa, sb = summary(confusion(list(y[i]), list(a[i]))), summary(confusion(list(y[i]), list(b[i])))
+        diffs["accuracy"].append(sb["accuracy"] - sa["accuracy"])
+        diffs["kappa"].append(sb["kappa"] - sa["kappa"])
+    sa, sb = summary(confusion(list(y), list(a))), summary(confusion(list(y), list(b)))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        ci = {k: (float(np.nanpercentile(v, 2.5)), float(np.nanpercentile(v, 97.5))) for k, v in diffs.items()}
+    return {"baseline": baseline, "other": other, "n": int(len(y)),
+            "baseline_accuracy": sa["accuracy"], "other_accuracy": sb["accuracy"],
+            "baseline_kappa": sa["kappa"], "other_kappa": sb["kappa"],
+            "diff_accuracy": sb["accuracy"] - sa["accuracy"], "diff_kappa": sb["kappa"] - sa["kappa"], "ci95": ci,
+            "only_baseline_right": int(((a == y) & (b != y)).sum()), "only_other_right": int(((b == y) & (a != y)).sum())}
+
+
+def compare_markdown(c: dict) -> str:
+    f = _fmt
+    return "\n".join([
+        f"## Baseline vs Claude: `{c['baseline']}` (rule-based baseline) vs `{c['other']}` (Claude's own bucket), n = {c['n']}", "",
+        "| | baseline (rule) | Claude | difference (95% paired bootstrap CI) |", "|---|---|---|---|",
+        f"| accuracy | {f(c['baseline_accuracy'])} | {f(c['other_accuracy'])} | {c['diff_accuracy']:+.2f} ({c['ci95']['accuracy'][0]:+.2f} to {c['ci95']['accuracy'][1]:+.2f}) |",
+        f"| Cohen's kappa | {f(c['baseline_kappa'])} | {f(c['other_kappa'])} | {c['diff_kappa']:+.2f} ({c['ci95']['kappa'][0]:+.2f} to {c['ci95']['kappa'][1]:+.2f}) |", "",
+        f"Prompts only the baseline gets right: {c['only_baseline_right']}; only Claude gets right: {c['only_other_right']}.", ""]) + "\n"
