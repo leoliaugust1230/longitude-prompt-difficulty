@@ -1,14 +1,18 @@
-# Manual labels (not committed)
+# Labels (not committed)
 
-Place the hand-labelled file here as `manual_labels.csv` (or pass `--labels <path>`).
+Two disjoint files, both gitignored:
+
+| File | What | Used by |
+|---|---|---|
+| `calibration_labels.csv` (or .xlsx) | 12 prompts, 3 per clarity x complexity cell | `pdc calibrate`: fits the axis cut-offs, which are then frozen |
+| `manual_labels.csv` (or .xlsx) | the gold set | `pdc evaluate`: blind evaluation with the frozen cut-offs |
 
 Accepted columns:
-- `id` (from `outputs/annotation/annotation_sheet.csv`) **or** `prompt` / `Prompt Text`
-- `manual_label` (or `label`, `difficulty`, `bucket`): `Standard`, `Challenging`, `Aspirational`
-- optional rubric columns (`text`, `count`, ...) are kept but not required
+- `id` (from the annotation sheet) **or** `prompt` / `Prompt Text`
+- the label: `manual_label`, `label`, or any column whose name contains "label" (e.g.
+  `Leo label (Standard / Challenging / Aspirational)`); values `S`/`C`/`A` or full names
+- optional `Main reason`: free text; if it names the grid class ("clear simple",
+  "unclear complex", ...) it is used for per-axis scoring
 
-Labelled prompts that are not in the main 1,025-prompt set (a separate held-out set)
-are classified on the fly by `pdc evaluate`.
-
-Everything in this folder except this README is gitignored, so labels never reach
-the prompt-engineering loop or the public history.
+Prompts that are not in the main 1,025-prompt set are classified on the fly.
+`pdc calibrate` refuses to run if the two files share any prompt.

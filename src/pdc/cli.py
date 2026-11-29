@@ -101,48 +101,89 @@ def contamination_check(labels: pd.DataFrame, prompts_text: str) -> list[str]:
     return hits
 
 
-def cmd_evaluate(cfg, args):
-    from .evaluate import dump_json, evaluate, signal_correlations, to_markdown
+def _labelled_predictions(cfg, args, labels_path: str, tag: str) -> pd.DataFrame:
+    """Labels joined with predictions; labelled prompts without an LLM prediction are classified now."""
+    from .io import prompt_id
 
-    labels = load_labels(args.labels)
-    raw_labels = pd.read_csv(args.labels) if args.labels.endswith(".csv") else pd.read_excel(args.labels)
-    text_col = next((c for c in raw_labels.columns if c.lower() in ("prompt", "prompt text")), None)
+    labels = load_labels(labels_path)
+    raw = pd.read_csv(labels_path) if labels_path.endswith(".csv") else pd.read_excel(labels_path)
+    text_col = next((c for c in raw.columns if str(c).lower().strip() in ("prompt", "prompt text")), None)
 
-    preds = pd.read_csv(ROOT / "outputs" / "classifications.csv")
-    missing = labels[~labels["id"].isin(preds["id"])]
-    if len(missing):
-        # Held-out labelled prompts that are not in the main set: classify them now.
-        if text_col is None:
-            sys.exit(f"{len(missing)} labelled IDs are not in outputs/classifications.csv and the labels file has no prompt text.")
-        from .io import prompt_id
-
-        extra = pd.DataFrame({"prompt": raw_labels[text_col].astype(str).str.strip()})
-        extra["id"] = extra["prompt"].map(prompt_id)
-        extra = extra[extra["id"].isin(missing["id"])].drop_duplicates("id")
+    pred_path = ROOT / "outputs" / "classifications.csv"
+    preds = pd.read_csv(pred_path) if pred_path.exists() else pd.DataFrame(columns=["id"])
+    has_llm = preds.set_index("id")["llm_bucket"].dropna().index if "llm_bucket" in preds else pd.Index([])
+    todo = labels[~labels["id"].isin(has_llm)]
+    if len(todo):
+        # Prompt text: from the labels file if present, otherwise from the main prompt set.
+        texts = load_prompts(ROOT / cfg["data"]["prompts"]).set_index("id")["prompt"].to_dict()
+        if text_col is not None:
+            texts.update({prompt_id(t): str(t).strip() for t in raw[text_col].dropna()})
+        miss = [i for i in todo["id"] if i not in texts]
+        if miss:
+            sys.exit(f"{len(miss)} labelled IDs have no prompt text (not in the labels file or the prompt set).")
+        extra = pd.DataFrame({"id": list(todo["id"]), "prompt": [texts[i] for i in todo["id"]]})
         extra["row"], extra["is_duplicate"] = -1, False
         extra = featurize(extra[["id", "row", "prompt", "is_duplicate"]])
-        if api_available() and "llm_bucket" in preds:
-            _, agg = _classify(extra, cfg, args, run_name=f"classify_{args.prompt_version}_heldout")
+        if api_available():
+            _, agg = _classify(extra, cfg, args, run_name=f"classify_{args.prompt_version}_{tag}")
             extra = extra.merge(agg, on="id", how="left")
-        preds = pd.concat([preds, extra], ignore_index=True)
-        print(f"Classified {len(extra)} held-out labelled prompts not present in the main set.")
+            print(f"Classified {len(extra)} labelled prompts ({tag}).")
+        preds = pd.concat([preds[~preds["id"].isin(extra["id"])], extra], ignore_index=True)
 
     all_prompts = "".join(p.read_text() for p in (ROOT / "prompts").glob("*.md"))
-    lab_with_text = labels.merge(preds[["id", "prompt"]], on="id", how="left")
-    leaks = contamination_check(lab_with_text, all_prompts)
+    leaks = contamination_check(labels.merge(preds[["id", "prompt"]], on="id", how="left"), all_prompts)
     if leaks:
         print(f"WARNING: {len(leaks)} labelled prompts appear verbatim in prompts/*.md: {leaks}")
+    return labels.merge(preds, on="id", how="inner")
 
-    merged = labels.merge(preds, on="id", how="inner")
-    pred_cols = [c for c in ("llm_bucket", "llm_rule_bucket", "h_bucket") if c in merged]
+
+def cmd_calibrate(cfg, args):
+    from .calibrate import fit, save
+
+    merged = _labelled_predictions(cfg, args, args.labels, "calibration")
+    gold = ROOT / cfg["data"].get("labels", "data/labels/manual_labels.csv")
+    if gold.exists():
+        overlap = set(merged["id"]) & set(load_labels(gold)["id"])
+        if overlap:
+            sys.exit(f"{len(overlap)} calibration prompts are also in the gold set; they must be disjoint.")
+    if "llm_constraints" not in merged or merged["llm_constraints"].isna().all():
+        sys.exit("Calibration needs LLM metric scores: set ANTHROPIC_API_KEY so the calibration prompts can be classified.")
+    t, report = fit(merged)
+    save(t, report, out_dir("calibration") / "thresholds.json")
+    print(json.dumps(report, indent=2))
+
+
+def cmd_evaluate(cfg, args):
+    from .calibrate import load as load_thresholds
+    from .evaluate import axis_report, dump_json, evaluate, signal_correlations, to_markdown
+    from .rubric import DIM_KEYS, prompt_class, rubric_bucket
+
+    merged = _labelled_predictions(cfg, args, args.labels, "gold")
+    t = load_thresholds(ROOT / "outputs" / "calibration" / "thresholds.json")
+    if t is not None and f"llm_{DIM_KEYS[0]}" in merged:
+        ok = merged[f"llm_{DIM_KEYS[0]}"].notna()
+        sc = merged.loc[ok, [f"llm_{k}" for k in DIM_KEYS]].astype(int).rename(columns=lambda c: c[4:]).to_dict("records")
+        merged.loc[ok, "llm_calibrated_bucket"] = [rubric_bucket(s, t) for s in sc]
+        cls = [prompt_class(s, t) for s in sc]
+        merged.loc[ok, "llm_calibrated_clarity"] = [c[0] for c in cls]
+        merged.loc[ok, "llm_calibrated_complexity"] = [c[1] for c in cls]
+        print(f"Applying frozen calibrated thresholds: {t}")
+    pred_cols = [c for c in ("llm_bucket", "llm_rule_bucket", "llm_calibrated_bucket", "h_bucket") if c in merged]
     results = evaluate(merged, pred_cols, n_boot=args.n_boot)
-    corr = signal_correlations(merged, ["llm_score", "llm_n_requirements", "output_tokens", "latency_s",
-                                        "h_score", "n_words", "llm_agreement"])
+    axes = axis_report(merged)
+    corr = signal_correlations(merged, ["llm_score", "llm_complexity_total", "llm_clarity_problem_total",
+                                        "llm_n_requirements", "output_tokens", "latency_s", "h_score", "n_words",
+                                        "llm_agreement"])
     d = out_dir("eval")
-    dump_json({"results": results, "correlations": corr, "contamination_hits": leaks}, d / "metrics.json")
-    (d / "report.md").write_text(to_markdown(results, corr))
+    dump_json({"results": results, "axes": axes, "correlations": corr,
+               "thresholds": None if t is None else t.__dict__}, d / "metrics.json")
+    report = to_markdown(results, corr)
+    if axes:
+        report += "\n## Per-axis agreement (where the grid class was recorded)\n\n| prediction | axis | n | accuracy | kappa |\n|---|---|---|---|---|\n"
+        report += "\n".join(f"| {a['pred']} | {a['axis']} | {a['n']} | {a['accuracy']:.2f} | {a['kappa']:.2f} |" for a in axes) + "\n"
+    (d / "report.md").write_text(report)
     merged.to_csv(d / "labelled_predictions.csv", index=False)
-    print((d / "report.md").read_text())
+    print(report)
 
 
 def cmd_augment(cfg, args):
@@ -187,7 +228,7 @@ def main(argv=None):
     s.add_argument("--n", type=int, default=50)
     s.add_argument("--seed", type=int, default=13)
 
-    for name in ("classify", "evaluate", "augment"):
+    for name in ("classify", "calibrate", "evaluate", "augment"):
         p = sub.add_parser(name)
         p.add_argument("--prompt-version", default="classifier_v1")
         p.add_argument("--n-samples", type=int, default=1, help="Self-consistency samples per prompt")
@@ -195,6 +236,8 @@ def main(argv=None):
         if name == "classify":
             p.add_argument("--limit", type=int, default=0)
             p.add_argument("--offline", action="store_true", help="Heuristic baseline only, no API calls")
+        if name == "calibrate":
+            p.add_argument("--labels", default=str(ROOT / "data" / "labels" / "calibration_labels.csv"))
         if name == "evaluate":
             p.add_argument("--labels", default=str(ROOT / "data" / "labels" / "manual_labels.csv"))
             p.add_argument("--n-boot", type=int, default=2000)
@@ -207,7 +250,7 @@ def main(argv=None):
 
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
-    {"features": cmd_features, "sample": cmd_sample, "classify": cmd_classify,
+    {"features": cmd_features, "sample": cmd_sample, "classify": cmd_classify, "calibrate": cmd_calibrate,
      "evaluate": cmd_evaluate, "augment": cmd_augment}[args.cmd](cfg, args)
 
 

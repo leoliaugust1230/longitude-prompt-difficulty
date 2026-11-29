@@ -7,6 +7,7 @@ The row index from the source spreadsheet is kept as ``row`` for traceability.
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -63,6 +64,8 @@ def load_labels(path: str | Path, label_col: str | None = None) -> pd.DataFrame:
             if cand in cols:
                 label_col = cols[cand]
                 break
+    if label_col is None:  # e.g. "Leo label (Standard / Challenging / Aspirational)"
+        label_col = next((c for c in df.columns if any(w in str(c).lower() for w in ("label", "difficulty", "bucket"))), None)
     if label_col is None:
         raise ValueError(f"No label column found in {path}; columns are {list(df.columns)}")
     if "id" in cols:
@@ -73,4 +76,21 @@ def load_labels(path: str | Path, label_col: str | None = None) -> pd.DataFrame:
             raise ValueError("Labels file needs an 'id' or 'prompt' column")
         ids = df[text_col].astype(str).map(prompt_id)
     out = pd.DataFrame({"id": ids, "label": df[label_col].map(normalize_label)})
+    reason_col = next((cols[c] for c in ("main reason", "main reason (optional)", "reason", "grid", "class") if c in cols), None)
+    if reason_col is None:
+        reason_col = next((c for c in df.columns if str(c).lower().startswith("main reason")), None)
+    if reason_col is not None:
+        grid = df[reason_col].map(parse_grid_class)
+        out["label_clarity"] = [g[0] if g else None for g in grid]
+        out["label_complexity"] = [g[1] if g else None for g in grid]
     return out.dropna(subset=["label"]).drop_duplicates("id").reset_index(drop=True)
+
+
+def parse_grid_class(text: object) -> tuple[str, str] | None:
+    """Find the clarity x complexity class in free text, e.g. "Unclear complex: no date given"."""
+    if text is None or (isinstance(text, float) and pd.isna(text)):
+        return None
+    t = str(text).lower()
+    clarity = "unclear" if re.search(r"\bunclear\b", t) else ("clear" if re.search(r"\bclear\b", t) else None)
+    complexity = "complex" if re.search(r"\bcomplex\b", t) else ("simple" if re.search(r"\bsimple\b", t) else None)
+    return (clarity, complexity) if clarity and complexity else None

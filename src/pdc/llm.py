@@ -71,7 +71,7 @@ class LLMClient:
         kwargs: dict[str, Any] = dict(
             model=self.cfg.model,
             max_tokens=self.cfg.max_tokens,
-            system=system,
+            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
             messages=[{"role": "user", "content": user}],
             output_config={"effort": self.cfg.effort,
                            "format": {"type": "json_schema", "schema": schema}},

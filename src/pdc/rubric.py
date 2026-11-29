@@ -111,22 +111,36 @@ def clarity_problem_total(scores: dict[str, int]) -> int:
     return sum(int(scores.get(k, 0)) for k in CLARITY_KEYS)
 
 
-def is_complex(scores: dict[str, int]) -> bool:
+@dataclass(frozen=True)
+class Thresholds:
+    """Axis cut-offs. Defaults are the starting values; ``pdc calibrate`` fits them on the calibration set."""
+    complex_total: int = COMPLEX_TOTAL     # complexity sum at or above -> complex
+    complex_single: int = 3                # any one complexity metric at or above -> complex (4 = off)
+    unclear_total: int = UNCLEAR_TOTAL     # clarity-problem sum at or above -> unclear
+    unclear_single: int = 2                # any one clarity metric at or above -> unclear (4 = off)
+
+
+DEFAULT_THRESHOLDS = Thresholds()
+
+
+def is_complex(scores: dict[str, int], t: Thresholds = DEFAULT_THRESHOLDS) -> bool:
     """Complex if the total load is high, or any single complexity metric is at its maximum."""
-    return complexity_total(scores) >= COMPLEX_TOTAL or any(int(scores.get(k, 0)) >= 3 for k in COMPLEXITY_KEYS)
+    return (complexity_total(scores) >= t.complex_total
+            or any(int(scores.get(k, 0)) >= t.complex_single for k in COMPLEXITY_KEYS))
 
 
-def is_unclear(scores: dict[str, int]) -> bool:
-    """Unclear if any clarity problem is serious (>= 2), or several small ones add up."""
-    return clarity_problem_total(scores) >= UNCLEAR_TOTAL or any(int(scores.get(k, 0)) >= 2 for k in CLARITY_KEYS)
+def is_unclear(scores: dict[str, int], t: Thresholds = DEFAULT_THRESHOLDS) -> bool:
+    """Unclear if any clarity problem is serious, or several small ones add up."""
+    return (clarity_problem_total(scores) >= t.unclear_total
+            or any(int(scores.get(k, 0)) >= t.unclear_single for k in CLARITY_KEYS))
 
 
-def prompt_class(scores: dict[str, int]) -> tuple[str, str]:
-    return ("unclear" if is_unclear(scores) else "clear", "complex" if is_complex(scores) else "simple")
+def prompt_class(scores: dict[str, int], t: Thresholds = DEFAULT_THRESHOLDS) -> tuple[str, str]:
+    return ("unclear" if is_unclear(scores, t) else "clear", "complex" if is_complex(scores, t) else "simple")
 
 
-def rubric_bucket(scores: dict[str, int]) -> str:
-    return CLASS_TO_BUCKET[prompt_class(scores)]
+def rubric_bucket(scores: dict[str, int], t: Thresholds = DEFAULT_THRESHOLDS) -> str:
+    return CLASS_TO_BUCKET[prompt_class(scores, t)]
 
 
 def composite_score(scores: dict[str, int]) -> float:

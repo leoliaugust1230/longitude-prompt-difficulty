@@ -40,8 +40,9 @@ make features                   # LLM-free features + heuristic baseline
 make sample                     # 50-prompt stratified annotation sheet
 export ANTHROPIC_API_KEY=...
 make classify                   # all prompts, 3 self-consistency samples each
-# put hand labels in data/labels/manual_labels.csv (see data/labels/README.md)
-make evaluate                   # confusion matrix, precision/recall, kappa, CIs
+# put labels in data/labels/ (see data/labels/README.md)
+make calibrate                  # fit axis cut-offs on the 12 calibration prompts, then freeze
+make evaluate                   # blind on the gold set: confusion matrix, precision/recall, kappa, CIs
 make augment                    # Part 5: harder rewrites + efficacy
 ```
 
@@ -56,7 +57,8 @@ src/pdc/
   rubric.py              clarity and complexity metrics, anchors, 2x2 class rule
   features.py            LLM-free features and heuristic baseline
   classify.py            LLM classifier, self-consistency voting
-  evaluate.py            confusion matrix, P/R/F1, kappa, bootstrap CIs, signal correlations
+  calibrate.py           fit axis cut-offs on the calibration set, then freeze
+  evaluate.py            confusion matrix, P/R/F1, kappa, bootstrap CIs, per-axis agreement
   sample.py              stratified annotation sample
   augment.py             difficulty operators, control arm, naturalness judge, efficacy
   probe.py               ideal case: text-to-image -> image-to-text round trip (not run)

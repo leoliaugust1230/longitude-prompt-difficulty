@@ -43,11 +43,12 @@ Each metric is scored 0-3 with written anchors (`src/pdc/rubric.py`).
 - **Complex** if the complexity metrics sum to ≥ 7 (of 18), or any one is 3.
 - **Unclear** if the clarity metrics sum to ≥ 4 (of 15), or any one is ≥ 2.
 
-## 3. Ground truth
+## 3. Ground truth and calibration
 
-- A 50-prompt sample is drawn evenly across levels of a keyword-based difficulty score, so all three buckets have enough examples for per-bucket precision and recall.
-- The prompts are labelled by hand with the same metrics, shuffled, and without seeing any model output.
-- The labels are kept out of the repository and out of the prompt, so the classifier cannot be tuned on them.
+- **Calibration set (12 prompts):** 3 hand-picked prompts per clarity × complexity cell, labelled by hand. Used only to fit the axis cut-offs (`pdc calibrate`: grid search on the LLM's metric scores, ties broken toward the starting values to limit overfitting on 12 items). The fitted cut-offs are then frozen.
+- **Gold set:** a separate set of hand-labelled prompts, disjoint from the calibration set (checked by code), used only for the blind evaluation with the frozen cut-offs.
+- Labels record the bucket (S / C / A) and, where given, the grid class, which allows per-axis scoring.
+- Labels stay out of the repository and out of the classifier prompt.
 
 ## 4. Automation
 
@@ -55,7 +56,7 @@ Each metric is scored 0-3 with written anchors (`src/pdc/rubric.py`).
 
 ## 5. Accuracy
 
-Against the manual labels: a 3×3 confusion matrix, precision and recall per bucket, accuracy, and Cohen's kappa, with 95% bootstrap intervals because ~50 labels is a small sample.
+On the gold set: a 3×3 confusion matrix, precision and recall per bucket, accuracy and Cohen's kappa with 95% bootstrap intervals (the gold set is small), reported for the LLM's own bucket, the default-rule bucket and the calibrated-rule bucket; plus clarity and complexity agreement where the grid class was recorded.
 
 [Results from `outputs/eval/report.md`.]
 

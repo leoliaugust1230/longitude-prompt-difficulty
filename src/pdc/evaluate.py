@@ -155,3 +155,25 @@ def dump_json(results: dict, path) -> None:
     with open(path, "w") as fh:
         json.dump(results, fh, indent=2, default=conv)
 
+
+
+def axis_report(merged: pd.DataFrame) -> list[dict]:
+    """Clarity and complexity agreement with the annotator's recorded grid class (2x2 per axis)."""
+    out = []
+    for pred_prefix in ("llm", "llm_calibrated", "h"):
+        for axis, values in (("clarity", ("clear", "unclear")), ("complexity", ("simple", "complex"))):
+            pc, lc = f"{pred_prefix}_{axis}", f"label_{axis}"
+            if pc not in merged or lc not in merged:
+                continue
+            sub = merged.dropna(subset=[pc, lc])
+            if not len(sub):
+                continue
+            m = np.zeros((2, 2), dtype=int)
+            for t, p in zip(sub[lc], sub[pc]):
+                m[values.index(t), values.index(p)] += 1
+            n = m.sum()
+            po = np.trace(m) / n
+            pe = (m.sum(0) * m.sum(1)).sum() / n**2
+            out.append({"pred": pc, "axis": axis, "n": int(n), "accuracy": float(po),
+                        "kappa": float((po - pe) / (1 - pe)) if pe < 1 else float("nan"), "confusion": m.tolist()})
+    return out
