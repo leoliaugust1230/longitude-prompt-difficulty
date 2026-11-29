@@ -1,0 +1,10 @@
+data:
+  prompts: data/raw/Take_Home_Prompts.xlsx   # unlabeled test set (1,025 prompts)
+  labels: data/labels/manual_labels.csv      # gitignored; supplied separately to avoid contamination
+
+llm:
+  model: claude-opus-5-5     # classifier, rewriter and judge
+  effort: medium             # low | medium | high | xhigh | max
+  max_tokens: 4000
+  use_fallbacks: true        # server-side refusal fallback (beta)
+  log_dir: llm_logs          # every request/response is logged here as JSONL

@@ -1,0 +1,21 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.env
+# Manual / held-out labels are supplied separately and never committed,
+# so the classifier prompt cannot be tuned on them by accident.
+data/labels/*
+!data/labels/README.md
+# Response cache (large; the JSONL transcripts are the deliverable)
+llm_logs/cache/
+# The prompt set belongs to Longitude Labs and is not republished in this public repo.
+# Anything that contains prompt text stays local and is submitted directly.
+data/raw/*
+!data/raw/README.md
+outputs/*
+!outputs/.gitkeep
+!outputs/eval/
+outputs/eval/*
+!outputs/eval/report.md
+!outputs/eval/metrics.json
+llm_logs/*.jsonl

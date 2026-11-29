@@ -1,0 +1,215 @@
+"""Command-line entry point: ``python -m pdc <command>`` (or ``pdc <command>`` once installed)."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import pandas as pd
+import yaml
+
+from .features import featurize
+from .io import load_labels, load_prompts
+from .llm import LLMConfig, api_available
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_config(path: str | None) -> dict:
+    p = Path(path) if path else ROOT / "config.yaml"
+    return yaml.safe_load(p.read_text()) if p.exists() else {}
+
+
+def llm_cfg(cfg: dict, args) -> LLMConfig:
+    c = cfg.get("llm", {})
+    return LLMConfig(model=args.model or c.get("model", "claude-opus-5-5"),
+                     effort=args.effort or c.get("effort", "medium"),
+                     max_tokens=c.get("max_tokens", 4000),
+                     use_fallbacks=c.get("use_fallbacks", True),
+                     log_dir=str(ROOT / c.get("log_dir", "llm_logs")))
+
+
+def out_dir(*parts: str) -> Path:
+    p = ROOT.joinpath("outputs", *parts)
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def _require_api(offline: bool) -> None:
+    if not offline and not api_available():
+        sys.exit("No ANTHROPIC_API_KEY set. Export one, or pass --offline to use the heuristic baseline only.")
+
+
+def cmd_features(cfg, args):
+    df = featurize(load_prompts(ROOT / cfg["data"]["prompts"]))
+    path = out_dir() / "features.csv"
+    df.to_csv(path, index=False)
+    print(f"Wrote {len(df)} rows to {path}")
+    print(df["h_bucket"].value_counts().to_string())
+
+
+def cmd_sample(cfg, args):
+    from .sample import annotation_sheet, stratified_sample
+
+    feat = featurize(load_prompts(ROOT / cfg["data"]["prompts"]))
+    s = stratified_sample(feat, n=args.n, seed=args.seed)
+    d = out_dir("annotation")
+    sheet = annotation_sheet(s)
+    sheet.to_csv(d / "annotation_sheet.csv", index=False)
+    sheet.to_excel(d / "annotation_sheet.xlsx", index=False)
+    print(f"Wrote {len(sheet)}-prompt annotation sheet to {d}. Label it with docs/annotation_guidelines.md, "
+          f"then save as data/labels/manual_labels.csv")
+
+
+def _classify(df: pd.DataFrame, cfg, args, run_name: str) -> pd.DataFrame:
+    from .classify import aggregate_samples, classify_frame
+
+    raw = classify_frame(df, llm_cfg(cfg, args), run_name, prompt_version=args.prompt_version,
+                         n_samples=args.n_samples, workers=args.workers)
+    return raw, aggregate_samples(raw)
+
+
+def cmd_classify(cfg, args):
+    _require_api(args.offline)
+    df = featurize(load_prompts(ROOT / cfg["data"]["prompts"]))
+    if args.limit:
+        df = df.head(args.limit)
+    d = out_dir()
+    if args.offline:
+        res = df.assign(final_bucket=df["h_bucket"], label_source="heuristic")
+    else:
+        raw, agg = _classify(df[~df["is_duplicate"]], cfg, args, run_name=f"classify_{args.prompt_version}")
+        raw.to_csv(d / "classifications_raw.csv", index=False)
+        res = df.merge(agg, on="id", how="left")
+        res["final_bucket"] = res["llm_bucket"]
+        res["label_source"] = "llm"
+    res.to_csv(d / "classifications.csv", index=False)
+    res[["row", "id", "prompt", "final_bucket"]].rename(columns={"final_bucket": "difficulty"}).to_excel(
+        d / "Take_Home_Prompts_classified.xlsx", index=False)
+    print(f"Wrote {len(res)} classifications to {d}")
+    print(res["final_bucket"].value_counts().to_string())
+
+
+def contamination_check(labels: pd.DataFrame, prompts_text: str) -> list[str]:
+    """Return IDs of labelled prompts whose text appears in a classifier prompt (few-shot leakage)."""
+    hits = []
+    for r in labels.itertuples():
+        snippet = str(getattr(r, "prompt", ""))[:80]
+        if snippet and len(snippet) > 30 and snippet in prompts_text:
+            hits.append(r.id)
+    return hits
+
+
+def cmd_evaluate(cfg, args):
+    from .evaluate import dump_json, evaluate, signal_correlations, to_markdown
+
+    labels = load_labels(args.labels)
+    raw_labels = pd.read_csv(args.labels) if args.labels.endswith(".csv") else pd.read_excel(args.labels)
+    text_col = next((c for c in raw_labels.columns if c.lower() in ("prompt", "prompt text")), None)
+
+    preds = pd.read_csv(ROOT / "outputs" / "classifications.csv")
+    missing = labels[~labels["id"].isin(preds["id"])]
+    if len(missing):
+        # Held-out labelled prompts that are not in the main set: classify them now.
+        if text_col is None:
+            sys.exit(f"{len(missing)} labelled IDs are not in outputs/classifications.csv and the labels file has no prompt text.")
+        from .io import prompt_id
+
+        extra = pd.DataFrame({"prompt": raw_labels[text_col].astype(str).str.strip()})
+        extra["id"] = extra["prompt"].map(prompt_id)
+        extra = extra[extra["id"].isin(missing["id"])].drop_duplicates("id")
+        extra["row"], extra["is_duplicate"] = -1, False
+        extra = featurize(extra[["id", "row", "prompt", "is_duplicate"]])
+        if api_available() and "llm_bucket" in preds:
+            _, agg = _classify(extra, cfg, args, run_name=f"classify_{args.prompt_version}_heldout")
+            extra = extra.merge(agg, on="id", how="left")
+        preds = pd.concat([preds, extra], ignore_index=True)
+        print(f"Classified {len(extra)} held-out labelled prompts not present in the main set.")
+
+    all_prompts = "".join(p.read_text() for p in (ROOT / "prompts").glob("*.md"))
+    lab_with_text = labels.merge(preds[["id", "prompt"]], on="id", how="left")
+    leaks = contamination_check(lab_with_text, all_prompts)
+    if leaks:
+        print(f"WARNING: {len(leaks)} labelled prompts appear verbatim in prompts/*.md: {leaks}")
+
+    merged = labels.merge(preds, on="id", how="inner")
+    pred_cols = [c for c in ("llm_bucket", "llm_rule_bucket", "h_bucket") if c in merged]
+    results = evaluate(merged, pred_cols, n_boot=args.n_boot)
+    corr = signal_correlations(merged, ["llm_score", "llm_n_requirements", "output_tokens", "latency_s",
+                                        "h_score", "n_words", "llm_agreement"])
+    d = out_dir("eval")
+    dump_json({"results": results, "correlations": corr, "contamination_hits": leaks}, d / "metrics.json")
+    (d / "report.md").write_text(to_markdown(results, corr))
+    merged.to_csv(d / "labelled_predictions.csv", index=False)
+    print((d / "report.md").read_text())
+
+
+def cmd_augment(cfg, args):
+    _require_api(False)
+    from .augment import efficacy, run_augmentation
+
+    preds = pd.read_csv(ROOT / "outputs" / "classifications.csv")
+    if "llm_bucket" not in preds:
+        sys.exit("Run `pdc classify` (online) first: augmentation is measured against LLM labels.")
+    pool = preds[(~preds["is_duplicate"]) & preds["llm_bucket"].isin(args.from_buckets)]
+    base = pool.groupby("llm_bucket", group_keys=False).apply(
+        lambda g: g.sample(min(len(g), args.n // len(args.from_buckets)), random_state=args.seed))
+    aug = run_augmentation(base[["id", "prompt"]], llm_cfg(cfg, args), "augment_v1", n_ops=args.n_ops,
+                           max_added_words=args.max_added_words, workers=args.workers, seed=args.seed)
+    d = out_dir("augment")
+    aug.to_csv(d / "rewrites.csv", index=False)
+
+    rew = aug.dropna(subset=["prompt"]).copy()
+    rew["orig_id"] = rew["id"]
+    rew["id"] = rew["id"] + ":" + rew["arm"]
+    rew["row"], rew["is_duplicate"] = -1, False
+    _, agg = _classify(rew[["id", "row", "prompt", "is_duplicate"]], cfg, args, run_name="classify_augmented")
+    agg = agg.merge(rew[["id", "orig_id", "arm"]], on="id")
+    agg["id"] = agg["orig_id"]
+    agg.to_csv(d / "rewrites_classified.csv", index=False)
+
+    eff = efficacy(preds, agg, aug)
+    (d / "efficacy.json").write_text(json.dumps(eff, indent=2))
+    print(json.dumps(eff, indent=2))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="pdc", description="Prompt difficulty classification pipeline")
+    ap.add_argument("--config", default=None)
+    ap.add_argument("--model", default=None, help="Override llm.model from config.yaml")
+    ap.add_argument("--effort", default=None, help="Override llm.effort (low|medium|high|xhigh|max)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("features", help="LLM-free features and heuristic baseline buckets")
+
+    s = sub.add_parser("sample", help="Draw a stratified sample and write an annotation sheet")
+    s.add_argument("--n", type=int, default=50)
+    s.add_argument("--seed", type=int, default=13)
+
+    for name in ("classify", "evaluate", "augment"):
+        p = sub.add_parser(name)
+        p.add_argument("--prompt-version", default="classifier_v1")
+        p.add_argument("--n-samples", type=int, default=1, help="Self-consistency samples per prompt")
+        p.add_argument("--workers", type=int, default=8)
+        if name == "classify":
+            p.add_argument("--limit", type=int, default=0)
+            p.add_argument("--offline", action="store_true", help="Heuristic baseline only, no API calls")
+        if name == "evaluate":
+            p.add_argument("--labels", default=str(ROOT / "data" / "labels" / "manual_labels.csv"))
+            p.add_argument("--n-boot", type=int, default=2000)
+        if name == "augment":
+            p.add_argument("--n", type=int, default=100)
+            p.add_argument("--from-buckets", nargs="+", default=["Standard", "Challenging"])
+            p.add_argument("--n-ops", type=int, default=2)
+            p.add_argument("--max-added-words", type=int, default=40)
+            p.add_argument("--seed", type=int, default=0)
+
+    args = ap.parse_args(argv)
+    cfg = load_config(args.config)
+    {"features": cmd_features, "sample": cmd_sample, "classify": cmd_classify,
+     "evaluate": cmd_evaluate, "augment": cmd_augment}[args.cmd](cfg, args)
+
+
+if __name__ == "__main__":
+    main()

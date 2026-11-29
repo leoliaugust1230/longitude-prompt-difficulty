@@ -1,0 +1,8 @@
+.git
+outputs
+llm_logs
+data/labels/*
+!data/labels/README.md
+**/__pycache__
+.pytest_cache
+.env
